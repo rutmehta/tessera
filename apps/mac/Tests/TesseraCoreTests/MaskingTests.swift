@@ -9,6 +9,29 @@ import TesseraFFI
 final class MaskingTests: XCTestCase {
     // MARK: Stroke coalescing
 
+    /// FOLLOWUPS 47: a click picks the topmost enabled mask covering the point; groups that have
+    /// not rendered, or are off, are skipped; nothing under the pointer leaves the dial the click.
+    func testPickReturnsTheMostSpecificEnabledMaskUnderThePoint() {
+        var state = MaskListState()
+        var off = group(2)
+        off.enabled = false
+        state.update([group(1), off, group(3), group(4)])
+        // 1: left half; 2 (off) and 3: everywhere; 4: not rendered yet.
+        let left = MaskRaster(width: 2, height: 1, alpha: [255, 0])!
+        let all = MaskRaster(width: 1, height: 1, alpha: [255])!
+        func raster(_ id: UInt32) -> MaskRaster? {
+            switch id { case 1: left; case 2, 3: all; default: nil }
+        }
+        XCTAssertEqual(state.pick(at: (0.25, 0.5), raster: raster), 1, "the mask covering less of the frame wins")
+        XCTAssertEqual(state.pick(at: (0.75, 0.5), raster: raster), 3)
+        state.update([group(1), off, group(3), group(4), group(5)])
+        XCTAssertEqual(state.pick(at: (0.25, 0.5), raster: { $0 == 5 ? left : raster($0) }), 5, "among equals the later group is on top")
+        state.update([group(1), off, group(4)])
+        XCTAssertEqual(state.pick(at: (0.25, 0.5), raster: raster), 1, "unrendered and disabled groups are skipped")
+        XCTAssertNil(state.pick(at: (0.75, 0.5), raster: raster))
+        XCTAssertNil(state.pick(at: (1.5, 0.5), raster: raster), "outside the frame")
+    }
+
     func testStrokeCoalescerDropsDenseSamplesAndKeepsTheLast() {
         var c = StrokeCoalescer(spacing: 0.01)
         XCTAssertTrue(c.add(x: 0.1, y: 0.1))

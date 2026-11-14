@@ -10,8 +10,9 @@ import QuartzCore
 ///
 /// Anatomy (DESIGN.md §5, redesign SPEC §2): a 16 pt text line with the label (13 pt, primary)
 /// and the value (13 pt tabular, secondary; accent once it has left the default) over a 26 pt track
-/// row: a 4 pt track with the fill running from the default to the value and a 16 pt round thumb
-/// with an accent ring while dragging.
+/// row: a 3 pt track with the fill running from the default to the value (or a gradient where the
+/// control has a colour or tone direction, `trackColors`) and a 14 pt round thumb with an accent
+/// ring while dragging.
 @MainActor
 final class ValueSlider: NSControl, KeyOwningControl {
     var title = "" { didSet { needsDisplay = true } }

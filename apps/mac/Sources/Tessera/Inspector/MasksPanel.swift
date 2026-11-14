@@ -298,6 +298,7 @@ struct MaskParamSlider: NSViewRepresentable {
         s.defaultValue = 0
         s.valueFormat = param.format
         s.step = param.step
+        s.trackColors = param.trackColors
         let (masks, param, coordinator) = (masks, param, context.coordinator)
         s.onChange = { v, final in
             guard masks.list.selectedID == coordinator.groupID else { return }

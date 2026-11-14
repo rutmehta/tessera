@@ -226,10 +226,10 @@ enum Theme {
         static let statusBar: CGFloat = 24
         static let filmstrip: CGFloat = 72
         static let progressBar: CGFloat = 32
-        /// Slider thumb diameter.
-        static let thumb: CGFloat = 16
+        /// Slider thumb diameter (UX-18, FOLLOWUPS 50: LightCraft's thinner track and thumb).
+        static let thumb: CGFloat = 14
         /// Slider track thickness.
-        static let track: CGFloat = 4
+        static let track: CGFloat = 3
     }
 
     enum Width {

@@ -308,8 +308,13 @@ Open after this pass (the LightCraft gap):
     header, then the selected mask's components and sliders. The Create menu and the checkbox
     are gone (their identifiers live on the grid and the eye). New masks are named after their
     first component's kind, numbered per kind ("Linear Gradient 1", "Subject 2"), instead of
-    "Mask N". Still open: the photo click that picks the mask under the pointer, and the thin
-    gradient-track sliders.
+    "Mask N". *Done (UX-18):* a click on the photo with the mask list showing (masking mode, or
+    the strip's Masks tool, which shows the list without entering masking mode) and no tool
+    armed selects the mask covering the point: the most specific one, covering the least of the
+    frame, so a sky click picks Sky and not the Background that also holds it; among equals the
+    later mask is on top (`MaskListState.pick`, the group's thumbnail raster). When the picked
+    mask is one of the dial's targets the chips and ring follow; with nothing under the pointer
+    the dial takes the click as before. The gradient tracks came with item 50.
 48. **The empty state (no photo focused) shows the old Image/Selection inspector** instead of
     the Edit panel's empty copy. *Done:* with nothing focused the library panel is one empty
     state ("No photo" and the Edit availability hint, `library.panel.empty`) instead of empty
@@ -322,6 +327,12 @@ Open after this pass (the LightCraft gap):
 50. **Edit panel sections** should take LightCraft's shape: label-left value-right sliders on
     thin gradient tracks, Light/Color/Effects/Detail/Optics with Curve, Color Mixer and Color
     Grading as sub-cards, Auto · B&W · Reset in the header.
+    *Mostly done (UX-18):* a 3 pt track and 14 pt thumb (SPEC §2 updated); Temp, Tint, the tone
+    controls, Vibrance, Saturation and the masks' Hue paint their direction on the track
+    (`SliderTrack`, shared by the Edit panel and the mask sliders); Tone Curve, HDR, Color Mixer
+    (was "HSL") and Color Grading are `SubCard`s; B&W and Reset sit under the histogram
+    (`DevelopQuickActions`). Still open: Auto needs an engine auto-tone in Develop (the merge
+    pipeline has one, `merge.rs`, that could be lifted).
 51. **"Black and white" did nothing.** `renderable_with` never copied `color.monochrome`, so the
     pipeline's B&W conversion (which `pipeline-cpu` draws) was dropped for every native session,
     Try card and thumbnail. *Done:* an enabled monochrome passes through with its mixer bands
@@ -331,3 +342,7 @@ Open after this pass (the LightCraft gap):
     same picture at 132 pt, Film look's grain is invisible at that size, and B&W was item 51.
     If the cards still read the same after 51, the looks need bolder patches (LightCraft's
     presets are far bolder) or a before/after split in the card.
+    *Done (UX-18):* both. The mask looks move their sliders about twice as far (Relight shadows
+    +70, Deeper sky highlights −70 and saturation +40, Clear the crowd exposure −0.8 and saturation
+    −60), Film look doubles its grain and grading, and once a look has rendered the left half of
+    the card is the photo without it, with a one-point seam.

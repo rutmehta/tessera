@@ -139,6 +139,33 @@ private func swatch(_ hue: Double, l: Double = 0.7, c: Double = 0.13) -> NSColor
     return NSColor(srgbRed: rgb.r, green: rgb.g, blue: rgb.b, alpha: 1)   // lint:allow (OkLab hue swatch, data not chrome)
 }
 
+/// Track gradients (UX-18, FOLLOWUPS 50): a control with a colour or tone direction paints it on
+/// its track, as LightCraft does, so the slider reads before its label: Temp blue → amber, Tint
+/// green → magenta, the tone controls dark → light, Vibrance and Saturation grey → the hues, Hue
+/// the hue circle. Keyed by the engine parameter name, shared by the Edit panel and the masks.
+enum SliderTrack {
+    static func colors(forParameter name: String) -> [NSColor]? {
+        switch name {
+        case "temperature": [swatch(250, l: 0.62, c: 0.12), neutral(0.72), swatch(80, l: 0.8, c: 0.12)]
+        case "tint": [swatch(145, l: 0.7, c: 0.12), neutral(0.72), swatch(340, l: 0.68, c: 0.14)]
+        case "exposure", "highlights", "shadows", "whites", "blacks": [neutral(0.3), neutral(0.88)]
+        case "vibrance", "saturation": [neutral(0.62)] + [25, 95, 145, 220, 290, 340].map { swatch($0, l: 0.7, c: 0.14) }
+        case "hue": [0, 60, 120, 180, 240, 300, 360].map { swatch($0, l: 0.7, c: 0.14) }
+        default: nil
+        }
+    }
+
+    private static func neutral(_ l: Double) -> NSColor { swatch(0, l: l, c: 0) }
+}
+
+extension BasicKey {
+    var trackColors: [NSColor]? { SliderTrack.colors(forParameter: rawValue) }
+}
+
+extension LocalParam {
+    var trackColors: [NSColor]? { SliderTrack.colors(forParameter: name) }
+}
+
 // MARK: - Tone curve
 
 struct ToneCurvePanel: View {

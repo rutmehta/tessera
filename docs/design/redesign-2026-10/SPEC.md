@@ -52,8 +52,8 @@ Type: one family (system SF is fine; the demo uses Instrument Sans). Scale: 15/6
 titles, 14/500 toolbar, 13 body and slider labels, 12 secondary, 11 key caps. **No 10 pt and no
 uppercase tracked labels.** Values are tabular numerals.
 
-Radius: 6 controls, 7–8 bars and cards, 12 agent field, 14 HUD, 999 chips. Slider: 4 pt track,
-16 pt thumb, 26–28 pt row. Minimum control height 32.
+Radius: 6 controls, 7–8 bars and cards, 12 agent field, 14 HUD, 999 chips. Slider: 3 pt track (a
+gradient where the control has a colour or tone direction), 14 pt thumb, 26–28 pt row. Minimum control height 32.
 
 Tooltips appear after 250 ms (`NSInitialToolTipDelay`).
 

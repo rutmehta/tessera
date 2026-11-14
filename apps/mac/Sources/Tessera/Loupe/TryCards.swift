@@ -45,9 +45,10 @@ enum TryLook: String, CaseIterable, Identifiable {
     /// Local parameters of a mask look (engine names, `LocalParam.all`).
     private var localParams: [String: Double] {
         switch self {
-        case .relight: ["shadows": 45, "exposure": 0.25, "highlights": -10]
-        case .sky: ["highlights": -45, "exposure": -0.3, "saturation": 22, "dehaze": 10]
-        case .crowd: ["exposure": -0.45, "clarity": -30, "saturation": -30, "sharpness": -40]
+        // UX-18 (FOLLOWUPS 52): bolder, as LightCraft's presets are, so the card reads at 132 pt.
+        case .relight: ["shadows": 70, "exposure": 0.5, "highlights": -15]
+        case .sky: ["highlights": -70, "exposure": -0.6, "saturation": 40, "dehaze": 25]
+        case .crowd: ["exposure": -0.8, "clarity": -50, "saturation": -60, "sharpness": -40]
         default: [:]
         }
     }
@@ -57,10 +58,10 @@ enum TryLook: String, CaseIterable, Identifiable {
     func patch(over settings: [String: Any], group: UInt32?) -> [String: Any]? {
         switch self {
         case .film:
-            return ["tone": ["contrast": -12, "blacks": 14, "highlights": -10],
-                    "color": ["saturation": -14,
-                              "grading": ["shadows": ["hue": 215, "saturation": 14], "highlights": ["hue": 48, "saturation": 12], "blending": 50]],
-                    "effects": ["grain": ["amount": 22, "size": 30, "roughness": 50]]]
+            return ["tone": ["contrast": -25, "blacks": 25, "highlights": -15],
+                    "color": ["saturation": -25,
+                              "grading": ["shadows": ["hue": 215, "saturation": 24], "highlights": ["hue": 48, "saturation": 20], "blending": 50]],
+                    "effects": ["grain": ["amount": 45, "size": 35, "roughness": 50]]]
         case .bw:
             return ["color": ["monochrome": ["enabled": true]]]
         case .style:
@@ -146,6 +147,9 @@ final class TryLooks: LibraryObserver {
     func isOn(_ look: TryLook) -> Bool {
         look == .style ? model.agent.isRunning : active[look] != nil
     }
+
+    /// The card shows a real render of the look (not the plain photo while pending).
+    func hasRender(_ look: TryLook) -> Bool { thumbnails[look] != nil }
 
     /// The card's picture: the render with the look, else the photo as it is (the loader's
     /// thumbnail, fetched again when it was not cached at reset).
@@ -310,6 +314,8 @@ struct TryCardsRow: View {
 }
 
 /// 132 × (64 + 28): the render with the look, then the caption and "on" when the look is applied.
+/// Once the look has rendered, the left half of the picture is the photo without it (UX-18,
+/// FOLLOWUPS 52): a before/after seam, so a look that moves a mask reads against the base.
 private struct TryCard: View {
     let look: TryLook
     let looks: TryLooks
@@ -327,6 +333,22 @@ private struct TryCard: View {
                             .aspectRatio(contentMode: .fill)
                             .frame(width: Theme.Width.tryCard, height: Theme.Height.tryThumbnail)
                             .clipped()
+                    }
+                    if looks.hasRender(look), let before = looks.plain {
+                        HStack(spacing: 0) {
+                            Image(decorative: before, scale: 1)
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                                .frame(width: Theme.Width.tryCard, height: Theme.Height.tryThumbnail)
+                                .frame(width: Theme.Width.tryCard / 2, alignment: .leading)
+                                .clipped()
+                            Rectangle()
+                                .fill(Color(nsColor: Theme.Palette.OnImage.guide))
+                                .frame(width: Theme.Space.hairline)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(width: Theme.Width.tryCard, height: Theme.Height.tryThumbnail)
+                        .allowsHitTesting(false)
                     }
                     if looks.renderingLook == look {
                         ProgressView().controlSize(.small)
@@ -351,7 +373,7 @@ private struct TryCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(look.help)
+        .help(look.help + (looks.hasRender(look) ? " · left half: before" : ""))
         .accessibilityLabel(look.title)
         .accessibilityValue(on ? "on" : "off")
         .accessibilityAddTraits(on ? .isSelected : [])

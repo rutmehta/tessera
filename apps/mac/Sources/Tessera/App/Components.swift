@@ -399,6 +399,36 @@ struct SubHeader: View {
     }
 }
 
+/// A sub-panel of an Edit section (UX-18, FOLLOWUPS 50): the tone curve, the colour mixer and
+/// colour grading sit in a bordered card under a caption title, as LightCraft's sub-panels do, so
+/// the section's own sliders and an embedded editor read as two levels.
+struct SubCard<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(Theme.Fonts.captionMedium)
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.bottom, Theme.Space.xs)
+                .accessibilityAddTraits(.isHeader)
+            content
+        }
+        .padding(Theme.Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(Theme.raised))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card)
+            .strokeBorder(Theme.hairline, lineWidth: Theme.Space.hairline))
+        .padding(.top, Theme.Space.m)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+}
+
 /// Key / value row: a fixed label column so values align across a panel.
 struct InfoRow: View {
     let label: String

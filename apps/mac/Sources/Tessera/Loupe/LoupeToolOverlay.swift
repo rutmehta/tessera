@@ -259,6 +259,15 @@ final class LoupeToolOverlay: NSView {
             dial.heal(at: m)
             return
         }
+        // FOLLOWUPS 47: with the mask list showing, the click picks the mask under the pointer
+        // (the dial's chips and ring follow when it is one of the dial's targets); the dial takes
+        // the click when no mask covers the point.
+        if let picked = masks.pick(at: m) {
+            if dial.masksToolShown, let t = DialTarget.allCases.first(where: { dial.groupID($0) == picked }), dial.target != t {
+                dial.select(t)
+            }
+            return
+        }
         // Face boxes are normalised to the uncropped, oriented preview.
         let full: (u: Double, v: Double) = tools.storedCrop().map { $0.imageUV(fromCropUV: uv.u, uv.v) } ?? (uv.u, uv.v)
         let face = tools.model.assist.faces.contains { $0.rect.contains(CGPoint(x: full.u, y: full.v)) }

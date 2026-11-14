@@ -191,6 +191,7 @@ struct AdjustmentSlider: NSViewRepresentable {
         s.defaultValue = key.defaultValue
         s.valueFormat = key.format
         s.step = key.step
+        s.trackColors = key.trackColors
         let coordinator = context.coordinator
         s.onChange = { [weak model] value, isFinal in
             guard let model, let id = coordinator.itemID else { return }

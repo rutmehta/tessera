@@ -46,6 +46,8 @@ final class MaskTools: LibraryObserver {
     @ObservationIgnored var onAIMaskDone: (() -> Void)?
     @ObservationIgnored private var valuesToken: NSObjectProtocol?
     @ObservationIgnored private var thumbnailsDirty = true
+    /// Coverage rasters for `pick(at:)`, by group; dropped with every list refresh.
+    @ObservationIgnored private var pickRasters: [UInt32: MaskRaster] = [:]
 
     init(model: AppModel) {
         self.model = model
@@ -98,6 +100,7 @@ final class MaskTools: LibraryObserver {
         list.update(d.maskGroups())
         revision += 1
         thumbnailsDirty = true
+        pickRasters = [:]
         if list.selectedID != before { updateOverlay() }
     }
 
@@ -106,6 +109,27 @@ final class MaskTools: LibraryObserver {
         revision += 1
         updateOverlay()
         onLoupeChange?()
+    }
+
+    /// Whether the mask list is on screen: masking mode, or the dial's Masks tool (the strip
+    /// button / M), which shows the list as the panel's Masks tab without entering masking mode.
+    var listShowing: Bool { active || model.photoInspectorTab == .masks }
+
+    /// A click on the photo with the mask list showing and no tool armed selects the mask under
+    /// the pointer (FOLLOWUPS 47). Nil when no mask covers the point: the dial takes the click.
+    @discardableResult
+    func pick(at p: (x: Double, y: Double)) -> UInt32? {
+        guard listShowing, tool == nil, let d = develop else { return nil }
+        let picked = list.pick(at: p) { id in
+            if let r = pickRasters[id] { return r }
+            guard let t = d.maskThumbnail(id, maxPixels: 160),
+                  let r = MaskRaster(width: Int(t.width), height: Int(t.height), alpha: [UInt8](t.alpha)) else { return nil }
+            pickRasters[id] = r
+            return r
+        }
+        guard let picked else { return nil }
+        if list.selectedID != picked { select(picked) }
+        return picked
     }
 
     private func valuesChangedElsewhere() {

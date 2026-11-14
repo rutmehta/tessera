@@ -91,6 +91,7 @@ private struct PhotoDevelopPanels: View {
                 .padding(.top, Theme.Space.panelInset - Theme.Space.xxs)
                 .padding(.bottom, Theme.Space.s)
                 .help("Luminance of the photo as shown; a mark in a corner means that end clips")
+            DevelopQuickActions(model: model, tools: tools)
             LightSection(model: model, tools: tools)
             ColorSection(model: model, tools: tools)
             DetailSection(model: model, tools: tools)
@@ -102,6 +103,57 @@ private struct PhotoDevelopPanels: View {
             EditsSection(model: model, tools: tools)
         }
         .developContext(model, tools)
+    }
+}
+
+// MARK: - Quick actions
+
+/// Under the histogram (UX-18, FOLLOWUPS 50): B&W and Reset, as LightCraft's Basic header. B&W
+/// is the monochrome conversion (the same step as the Black and white Try card); Reset clears
+/// every develop setting as one step. Auto waits for an engine auto-tone (FOLLOWUPS 50).
+private struct DevelopQuickActions: View {
+    let model: AppModel
+    let tools: DevelopTools
+    private var looks: TryLooks { .shared }
+
+    var body: some View {
+        _ = tools.revision; _ = model.developHistory?.entries
+        let ready = model.developStatus == .ready
+        let mono = ready && Self.monochrome(tools)
+        return HStack(spacing: Theme.Space.s) {
+            Spacer(minLength: 0)
+            Button("B&W") { toggleMonochrome(on: mono) }
+                .buttonStyle(.theme(mono ? .primary : .bordered, height: Theme.Height.small))
+                .help(mono ? "Back to colour" : "Black and white (a step in Edits)")
+                .accessibilityLabel("Black and white")
+                .accessibilityValue(mono ? "on" : "off")
+                .accessibilityAddTraits(mono ? .isSelected : [])
+                .accessibilityIdentifier("develop.quick.bw")
+            Button("Reset") { model.resetDevelop() }
+                .buttonStyle(.theme(.bordered, height: Theme.Height.small))
+                .help("Remove every edit (one step in Edits)")
+                .accessibilityIdentifier("develop.quick.reset")
+        }
+        .disabled(!ready)
+        .padding(.horizontal, Theme.Space.panelInset)
+        .padding(.bottom, Theme.Space.s)
+    }
+
+    static func monochrome(_ tools: DevelopTools) -> Bool {
+        guard let settings = tools.develop?.freshSettings(),
+              let color = settings["color"] as? [String: Any],
+              let mono = color["monochrome"] as? [String: Any] else { return false }
+        return mono["enabled"] as? Bool ?? false
+    }
+
+    private func toggleMonochrome(on: Bool) {
+        if on, !looks.isOn(.bw) {
+            // Set elsewhere (an agent, a preset): a plain step back to colour.
+            tools.apply(["color": ["monochrome": ["enabled": false]]], final: true, label: "Colour")
+            tools.refreshHistory()
+        } else {
+            looks.toggle(.bw)
+        }
     }
 }
 
@@ -220,10 +272,8 @@ struct LightSection: View {
                 AdjustmentSlider(model: model, key: key, itemID: ready ? id : nil, revision: revision)
                     .frame(height: Theme.Height.slider)
             }
-            SubHeader("Tone Curve")
-            ToneCurvePanel(model: model, tools: tools)
-            SubHeader("HDR")
-            HDRPanel(model: model, tools: tools)
+            SubCard("Tone Curve") { ToneCurvePanel(model: model, tools: tools) }
+            SubCard("HDR") { HDRPanel(model: model, tools: tools) }
         }
     }
 }
@@ -253,10 +303,8 @@ struct ColorSection: View {
         } more: {
             AdjustmentSlider(model: model, key: .saturation, itemID: ready ? id : nil, revision: revision)
                 .frame(height: Theme.Height.slider)
-            SubHeader("HSL")
-            HSLPanel(model: model, tools: tools)
-            SubHeader("Grading")
-            ColorGradingPanel(model: model, tools: tools)
+            SubCard("Color Mixer") { HSLPanel(model: model, tools: tools) }
+            SubCard("Color Grading") { ColorGradingPanel(model: model, tools: tools) }
         }
     }
 }

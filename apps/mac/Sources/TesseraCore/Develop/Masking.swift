@@ -210,6 +210,21 @@ public struct MaskListState: Sendable {
         selectedID = id.flatMap { i in groups.contains { $0.id == i } ? i : nil }
     }
 
+    /// The enabled group whose mask covers mask-space `p` (FOLLOWUPS 47: a click on the photo
+    /// with the mask list showing picks the mask under the pointer). The most specific mask wins:
+    /// the one covering the least of the frame (a sky click picks Sky, not the Background that
+    /// also holds the sky); among equals the later group is on top. `raster` supplies a group's
+    /// coverage, nil while it has not rendered.
+    public func pick(at p: (x: Double, y: Double), raster: (UInt32) -> MaskRaster?) -> UInt32? {
+        var best: (id: UInt32, coverage: Double)?
+        for g in groups.reversed() where g.enabled {
+            guard let r = raster(g.id), r.contains(x: p.x, y: p.y) else { continue }
+            let coverage = r.coverage()
+            if best.map({ coverage < $0.coverage }) ?? true { best = (g.id, coverage) }
+        }
+        return best?.id
+    }
+
     /// Cycles the selection (⌥↑/⌥↓-style navigation; wraps).
     public mutating func selectNext(_ step: Int) {
         guard !groups.isEmpty else { return }

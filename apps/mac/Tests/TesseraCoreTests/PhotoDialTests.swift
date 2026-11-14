@@ -110,7 +110,7 @@ final class PhotoDialTests: XCTestCase {
         let relight = TryLook.relight.patch(over: settings, group: 7)
         let adjustments = ((relight?["locals"] as? [String: Any])?["adjustments"]) as? [[String: Any]]
         XCTAssertEqual(adjustments?.count, 2)
-        XCTAssertEqual(((adjustments?[1]["params"]) as? [String: Any])?["shadows"] as? Double, 45)
+        XCTAssertEqual(((adjustments?[1]["params"]) as? [String: Any])?["shadows"] as? Double, 70)
         XCTAssertEqual((((adjustments?[0]["params"]) as? [String: Any])?["exposure"] as? NSNumber)?.doubleValue, 0)
         XCTAssertNil(TryLook.relight.patch(over: settings, group: nil))
         XCTAssertNil(TryLook.sky.patch(over: settings, group: 99))
