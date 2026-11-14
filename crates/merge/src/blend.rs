@@ -131,8 +131,8 @@ impl Blender {
             for i in 0..self.sum[l].len() {
                 let w = self.weight[l][i][0];
                 if w > 1e-12 {
-                    for c in 0..3 {
-                        self.sum[l][i][c] /= w;
+                    for v in &mut self.sum[l][i] {
+                        *v /= w;
                     }
                 }
             }

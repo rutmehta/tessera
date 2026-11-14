@@ -677,9 +677,9 @@ impl Compiler<'_> {
                 monochrome,
             } => {
                 s.adj = 5;
-                for i in 0..3 {
+                for (i, p) in s.p.iter_mut().enumerate() {
                     let r = if *monochrome { 0 } else { i };
-                    s.p[i] = [matrix[r][0], matrix[r][1], matrix[r][2], constant[r]];
+                    *p = [matrix[r][0], matrix[r][1], matrix[r][2], constant[r]];
                 }
             }
             Adjustment::HueSaturation {

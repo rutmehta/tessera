@@ -346,9 +346,8 @@ pub fn remove(
                     if mask[y * src.w + x] == 0.0 {
                         continue;
                     }
-                    for c in 0..3 {
-                        paint.pixels[y * src.w + x][c] =
-                            decode(sample_output(&output, c, x, y, src.w, src.h).clamp(0.0, 1.0));
+                    for (c, v) in paint.pixels[y * src.w + x].iter_mut().take(3).enumerate() {
+                        *v = decode(sample_output(&output, c, x, y, src.w, src.h).clamp(0.0, 1.0));
                     }
                 }
             }
