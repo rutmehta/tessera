@@ -33,3 +33,10 @@ Goal: noticeably faster than Lightroom Classic and Photoshop on the same hardwar
 - Continuous performance benchmarks on fixed hardware in CI with regression gates for the table above.
 - Golden-image and bit-exactness tests to prevent GPU/CPU divergence.
 - Telemetry (opt-in) of stage timings to drive optimization priorities.
+
+## Loupe neighbour prefetch (verified)
+
+`LoupeController.selectionDidChange` (apps/mac/Sources/Tessera/Loupe/LoupeView.swift) requests the
+preview tier for positions +1, -1 and +2 at `.low` priority on every selection change outside review
+editing, and cancels stale requests on the next step, so a next/previous step finds its preview in
+`loader.cached`. The `loupe-step` bench in `tools/bench` tracks the cached-step cost in CI.

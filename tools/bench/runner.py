@@ -16,6 +16,10 @@ ROOT = Path(__file__).resolve().parents[2]
 FIELDS = {"bench", "fixture", "metric", "value", "unit", "backend", "host"}
 CPU_FIXTURES = {
     "index-search": "100k-fts-v1",
+    "cold-start-grid": "reopen-100k-first-page-v1",
+    "folder-open": "scan-500-jpg-v1",
+    "loupe-step": "quarter-cache-decode-v1",
+    "slider-frame": "rgb-2048x1536-exposure-scale8-v1",
     "sidecar-roundtrip": "recipe-xmp-fsync-v1",
     "preview-pyramid": "45mp-gradient-v1",
     "pipeline-cpu-l3": "rgb-2048x1536-scale8-v1",

@@ -736,6 +736,16 @@ final class AppModel {
         }
     }
 
+    /// Drag-a-folder: a dropped folder opens, a dropped file opens its folder. Returns whether it was taken.
+    @discardableResult
+    func openDroppedURLs(_ urls: [URL]) -> Bool {
+        guard let url = urls.first(where: { $0.isFileURL }) else { return false }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return false }
+        openFolder(isDirectory.boolValue ? url : url.deletingLastPathComponent())
+        return true
+    }
+
     var mainWindow: NSWindow? {
         NSApp.keyWindow.flatMap { $0 is NSPanel ? nil : $0 } ?? NSApp.mainWindow
             ?? NSApp.windows.first { $0.isVisible && !($0 is NSPanel) }

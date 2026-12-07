@@ -38,7 +38,7 @@ mod tests {
         let rows = cpu::measure().unwrap();
         let benches: std::collections::BTreeSet<_> =
             rows.iter().map(|r| r["bench"].as_str().unwrap()).collect();
-        assert_eq!(benches.len(), 6);
+        assert_eq!(benches.len(), 10);
         for row in rows {
             assert!(row["value"].as_f64().unwrap() > 0.0);
             assert_eq!(row["backend"], "cpu");

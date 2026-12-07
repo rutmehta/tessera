@@ -216,6 +216,7 @@ struct ContentView: View {
                 // UX-15 (item 21): the culling analysis has no bar; the Cull column's "Sorting the
                 // shoot while it loads" line carries its count and the Stop control.
                 UnderstandingProgressBar(understanding: model.collections.understanding)
+                AnalysisProgressStrip(assist: model.assist)
                 AgentProgressBar(agent: model.agent)
                 LightroomImportProgressBar(importer: model.lightroomImport)
                 ExportProgressBar(exporter: model.exporter)
@@ -278,6 +279,7 @@ struct ContentView: View {
         .sheet(isPresented: $model.showPrint) {
             PrintSheet(printing: model.printing, model: model)
         }
+        .dropDestination(for: URL.self) { urls, _ in model.openDroppedURLs(urls) }
         .photoJobSheets(model)   // M2-50: Photo Merge / Enhance
         .stackSheets(model)   // B5-19: Auto-Align / Auto-Blend / Photomerge
         .sheet(isPresented: Binding(get: { model.collections.editor != nil },
@@ -683,14 +685,38 @@ struct WindowToolbarConfigurator: NSViewRepresentable {
     }
 }
 
+/// Determinate progress for the shoot analysis (sharpness, exposure, bursts, faces): what is
+/// running, how many photos are done, and a Stop control, visible from any workspace.
+struct AnalysisProgressStrip: View {
+    let assist: AssistController
+
+    var body: some View {
+        if let p = assist.progress {
+            let measuring = p.title.hasPrefix("Measuring")
+            ProgressStrip(title: measuring ? "Analyzing photos" : p.title, done: p.done, total: p.total,
+                          detail: " analyzed",
+                          current: measuring ? "Measuring sharpness, exposure and bursts · \(p.current)" : p.current) {
+                Button("Stop") { assist.cancel() }
+                    .buttonStyle(.theme(.bordered, height: Theme.Height.small))
+                    .accessibilityIdentifier("analysis-cancel")
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("analysis-progress")
+        }
+    }
+}
+
 struct EmptyStateView: View {
     let model: AppModel
+    @State private var dropTargeted = false
     var body: some View {
-        EmptyStateContent(symbol: "photo.on.rectangle.angled",
+        EmptyStateContent(symbol: dropTargeted ? "arrow.down.doc.fill" : "photo.on.rectangle.angled",
                           // OF-2 copy for an offline folder without previews.
-                          title: model.isLoading ? "Reading folder…" : (model.isCachedPreviewLibrary ? OfflineCopy.emptyTitle : "No images"),
+                          title: model.isLoading ? "Reading folder…"
+                            : (model.isCachedPreviewLibrary ? OfflineCopy.emptyTitle
+                               : (model.lastFolder == nil ? "Open a folder to begin" : "No images")),
                           message: model.isCachedPreviewLibrary ? model.offlineEmptyMessage
-                            : "Open a folder of JPEG or RAW files to start culling.") {
+                            : "Open a folder of JPEG or RAW files, or drag one here. Tessera sorts the shoot as it loads.") {
             Button("Open Folder…") { model.presentOpenPanel() }.accessibilityIdentifier("library.empty.openFolder")
                 .buttonStyle(.theme(.primary, height: Theme.Height.large))
                 .keyboardShortcut(.defaultAction)
@@ -702,6 +728,15 @@ struct EmptyStateView: View {
         .disabled(model.isLoading)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.canvas)
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.card)
+                .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                .padding(Theme.Space.l)
+                .opacity(dropTargeted ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+        .dropDestination(for: URL.self) { urls, _ in model.openDroppedURLs(urls) } isTargeted: { dropTargeted = $0 }
+        .accessibilityIdentifier("library.empty")
     }
 }
 
