@@ -70,20 +70,28 @@ pub fn measure() -> Result<Vec<Value>> {
         Ok(())
     })?;
 
-    sample(&mut rows, "cold-start-grid", "reopen-100k-first-page-v1", || {
-        let reopened = index::Index::open(&db)?;
-        let page = index::Query {
-            limit: 200,
-            ..Default::default()
-        };
-        ensure!(black_box(reopened.search(&page)?).len() == 200);
-        Ok(())
-    })?;
+    sample(
+        &mut rows,
+        "cold-start-grid",
+        "reopen-100k-first-page-v1",
+        || {
+            let reopened = index::Index::open(&db)?;
+            let page = index::Query {
+                limit: 200,
+                ..Default::default()
+            };
+            ensure!(black_box(reopened.search(&page)?).len() == 200);
+            Ok(())
+        },
+    )?;
 
     let folder = dir.path().join("folder-open");
     std::fs::create_dir(&folder)?;
     for n in 0..500_u32 {
-        std::fs::write(folder.join(format!("IMG_{n:04}.jpg")), [0xFF, 0xD8, 0xFF, 0xD9])?;
+        std::fs::write(
+            folder.join(format!("IMG_{n:04}.jpg")),
+            [0xFF, 0xD8, 0xFF, 0xD9],
+        )?;
     }
     let mut opens = 0_u32;
     sample(&mut rows, "folder-open", "scan-500-jpg-v1", || {
@@ -176,12 +184,17 @@ pub fn measure() -> Result<Vec<Value>> {
 
     let mut dragged = DevelopSettings::default();
     dragged.tone.exposure = 0.7;
-    sample(&mut rows, "slider-frame", "rgb-2048x1536-exposure-scale8-v1", || {
-        let output = pipeline_cpu::render_scaled(&dragged, &source, 8)?;
-        ensure!(output.dimensions() == (256, 192));
-        black_box(output);
-        Ok(())
-    })?;
+    sample(
+        &mut rows,
+        "slider-frame",
+        "rgb-2048x1536-exposure-scale8-v1",
+        || {
+            let output = pipeline_cpu::render_scaled(&dragged, &source, 8)?;
+            ensure!(output.dimensions() == (256, 192));
+            black_box(output);
+            Ok(())
+        },
+    )?;
 
     let recipe = engine_api::recipe::Recipe::default();
     let cancel = Default::default();
