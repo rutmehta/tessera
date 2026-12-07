@@ -10,6 +10,24 @@ no pixel buffers cross UniFFI.
 Requirements: macOS 15+, Xcode 26.3+ / Swift 6.2.4+ (CI and the primary machine use Xcode 26.6 / Swift 6.3; the second development machine builds with 26.3, so code must compile on both — in particular, keep `CGFloat` vs `Double` explicit in arithmetic and trig calls, which Swift 6.2.4 cannot disambiguate). `xcodegen` is not installed on this machine, so the
 project is a Swift package (Xcode opens `Package.swift` directly; there is no checked-in `.xcodeproj`).
 
+## Browse a read-only source
+
+On another Mac, connect to the approved SMB share in Finder using **Go › Connect to Server**
+(`smb://<tailnet-host>/<share>`). In Tessera, choose **File › Browse Read-Only Folder…** and select
+the mounted share or a folder inside it. Use the same command for a directly connected drive.
+Browse subfolders and click a photo for a larger preview. Videos are not indexed or played in this
+view; open them from Finder in Quick Look or QuickTime.
+
+Unlike **Open Folder…**, the read-only browser does not open a Tessera library, look up or migrate
+its metadata, or write a catalog, sidecars, or drive state to the source. It skips symlinks and
+nested mounts. Edits, culling and export are not available in this browser. When an SMB share
+disconnects, reconnect to the same server/share address in Finder and use **Refresh** if needed.
+The browser recognizes the server and share while it is open, regardless of the local mount name
+macOS chooses. The SMB server should still enforce read-only permissions independently of Tessera.
+
+Use percent encoding for spaces when entering an SMB URL (for example, `Rut%20photo`). Select mounted
+folders normally in the picker; there is no need to escape spaces there.
+
 ## Build
 
 Run from `apps/mac/`:
@@ -87,6 +105,10 @@ and zlib. Generated bindings are checked in; the archive and build products are 
 The script targets macOS 15 and produces arm64 on Apple Silicon. For an actual universal
 archive, install both Rust targets (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`)
 and run `./build-ffi.sh --universal`. The ordinary arm64 build is the tested default.
+
+For a native UI review without compiling locally, add `<!-- mac-preview -->` to the pull
+request description before CI starts. The test job makes its ad-hoc signed app bundle available
+as the `tessera-mac-preview` artifact for three days.
 
 The bridge provides `Engine.open`, `indexFolder`, `listImages`, `setSelection`,
 `getRecipe`/`setRecipeJson`, `embeddedPreview`, `setScore`, `setEventListener`, and

@@ -43,3 +43,12 @@ jobs:
         working-directory: apps/mac
       - run: bash Support/release/test-release.sh
         working-directory: apps/mac
+      - name: Package opt-in PR preview
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '<!-- mac-preview -->')
+        run: ditto -c -k --keepParent apps/mac/build/Tessera.app "$RUNNER_TEMP/Tessera-preview.zip"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '<!-- mac-preview -->')
+        with:
+          name: tessera-mac-preview
+          path: ${{ runner.temp }}/Tessera-preview.zip
+          retention-days: 3

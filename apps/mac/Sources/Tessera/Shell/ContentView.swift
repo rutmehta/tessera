@@ -256,6 +256,11 @@ struct ContentView: View {
         .sheet(item: $model.layeredCopyRequest) { request in
             LayeredCopySheet(model: model, request: request)
         }
+        .sheet(isPresented: Binding(get: { model.mountedSource.isPresented },
+                                    set: { model.mountedSource.isPresented = $0 }),
+               onDismiss: model.mountedSource.close) {
+            MountedSourceBrowserView(browser: model.mountedSource)
+        }
         .sheet(isPresented: Binding(get: { model.documents.showNewDocument }, set: { model.documents.showNewDocument = $0 })) {
             NewDocumentSheet(workspace: model.documents)
         }
@@ -694,6 +699,9 @@ struct EmptyStateView: View {
             Button("Open Folder…") { model.presentOpenPanel() }.accessibilityIdentifier("library.empty.openFolder")
                 .buttonStyle(.theme(.primary, height: Theme.Height.large))
                 .keyboardShortcut(.defaultAction)
+            Button("Browse Read-Only Folder…") { model.mountedSource.choose(from: model.mainWindow) }
+                .accessibilityIdentifier("library.empty.browseReadOnly")
+                .buttonStyle(.theme(.bordered, height: Theme.Height.large))
             if StubLibraryDiagnostics.isEnabled {
                 Button("Load 20,000 Stub Items") { model.loadStubItems(count: 20_000) }.accessibilityIdentifier("library.empty.loadStubs")
                     .buttonStyle(.theme(.bordered, height: Theme.Height.large))
@@ -704,4 +712,3 @@ struct EmptyStateView: View {
         .background(Theme.canvas)
     }
 }
-
