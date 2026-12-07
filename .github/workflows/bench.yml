@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 40
     env:
       BENCH_HOST: github-macos-15-pr
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
       PR_TOLERANCE: '0.40'
     steps:
       - uses: actions/checkout@v4
@@ -44,11 +45,9 @@ jobs:
         with:
           key: perf-pr-${{ runner.os }}-${{ runner.arch }}
       - name: Measure base crates with this harness
-        id: base
-        continue-on-error: true
         run: |
           unset DYLD_FALLBACK_LIBRARY_PATH
-          git checkout "origin/${{ github.base_ref }}" -- crates Cargo.lock
+          git restore --source="$BASE_SHA" --staged --worktree -- crates Cargo.lock
           cargo build --locked -p tessera-bench --release
           BENCH_GATE=0 "$CARGO_TARGET_DIR/release/tessera-bench" --suite cpu --record-baseline \
             --baseline "$RUNNER_TEMP/base.json"
@@ -59,16 +58,12 @@ jobs:
           doc["tolerances"] = {k: tol for k in doc["tolerances"]}
           json.dump(doc, open(path, "w"), indent=2)
           PY
-          git checkout HEAD -- crates Cargo.lock
+          git restore --source=HEAD --staged --worktree -- crates Cargo.lock
       - name: Gate PR head against base
-        if: steps.base.outcome == 'success'
         run: |
           unset DYLD_FALLBACK_LIBRARY_PATH
           cargo build --locked -p tessera-bench --release
           BENCH_GATE=1 "$CARGO_TARGET_DIR/release/tessera-bench" --suite cpu --baseline "$RUNNER_TEMP/base.json"
-      - name: Base measurement unavailable
-        if: steps.base.outcome != 'success'
-        run: echo "::warning::Base crates could not be measured with this harness (API change?); regression gate skipped."
       - uses: actions/upload-artifact@v4
         if: always()
         with:

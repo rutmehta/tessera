@@ -109,8 +109,9 @@ The corresponding XCTest coverage runs with the full Swift test suite.
 
 Pull requests touching `crates/**` or `tools/bench/**` run the `pr-regression` job in
 `.github/workflows/bench.yml`: it measures the PR base's crates with the PR's harness on the
-same hosted runner, then gates the PR head against that measurement (40% tolerance to absorb
-shared-runner noise; the step summary shows the table). If the base cannot be measured (an API
-change), the gate is skipped with a warning. The nightly job still gates against a committed
-per-host baseline. `bench-baseline-Ruts-Mac-mini-Darwin-25-Apple-M4-threads4-cpu.json` is the
-published local baseline for all ten CPU rows (recorded on a busy machine; re-record on a quiet one).
+same hosted runner, then gates the PR head against that measurement (40% tolerance for
+shared-runner noise; the step summary shows the table). If the base cannot be measured, the
+job fails rather than treating missing data as a pass. The nightly job still gates against a
+committed per-host baseline. `bench-baseline-Ruts-Mac-mini-Darwin-25-Apple-M4-threads4-cpu.json`
+is the measured local baseline for all ten CPU rows. These are engine microbenchmarks, not
+end-to-end UI latency measurements.

@@ -213,10 +213,10 @@ struct ContentView: View {
                 if model.viewMode == .loupe, model.source != .people, !model.assist.faces.isEmpty {
                     FaceStrip(model: model)
                 }
-                // UX-15 (item 21): the culling analysis has no bar; the Cull column's "Sorting the
-                // shoot while it loads" line carries its count and the Stop control.
                 UnderstandingProgressBar(understanding: model.collections.understanding)
-                AnalysisProgressStrip(assist: model.assist)
+                if let analysis = model.assist.progress {
+                    AnalysisProgressStrip(progress: analysis) { model.assist.cancel() }
+                }
                 AgentProgressBar(agent: model.agent)
                 LightroomImportProgressBar(importer: model.lightroomImport)
                 ExportProgressBar(exporter: model.exporter)
@@ -279,7 +279,6 @@ struct ContentView: View {
         .sheet(isPresented: $model.showPrint) {
             PrintSheet(printing: model.printing, model: model)
         }
-        .dropDestination(for: URL.self) { urls, _ in model.openDroppedURLs(urls) }
         .photoJobSheets(model)   // M2-50: Photo Merge / Enhance
         .stackSheets(model)   // B5-19: Auto-Align / Auto-Blend / Photomerge
         .sheet(isPresented: Binding(get: { model.collections.editor != nil },
@@ -685,24 +684,24 @@ struct WindowToolbarConfigurator: NSViewRepresentable {
     }
 }
 
-/// Determinate progress for the shoot analysis (sharpness, exposure, bursts, faces): what is
-/// running, how many photos are done, and a Stop control, visible from any workspace.
 struct AnalysisProgressStrip: View {
-    let assist: AssistController
+    let progress: (done: Int, total: Int, current: String, title: String)
+    let stop: () -> Void
 
     var body: some View {
-        if let p = assist.progress {
-            let measuring = p.title.hasPrefix("Measuring")
-            ProgressStrip(title: measuring ? "Analyzing photos" : p.title, done: p.done, total: p.total,
-                          detail: " analyzed",
-                          current: measuring ? "Measuring sharpness, exposure and bursts · \(p.current)" : p.current) {
-                Button("Stop") { assist.cancel() }
-                    .buttonStyle(.theme(.bordered, height: Theme.Height.small))
-                    .accessibilityIdentifier("analysis-cancel")
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("analysis-progress")
+        let measuring = progress.title.hasPrefix("Measuring")
+        let detail = measuring
+            ? [progress.title, progress.current].filter { !$0.isEmpty }.joined(separator: " · ")
+            : progress.current
+        ProgressStrip(title: measuring ? "Analyzing photos" : progress.title,
+                      done: progress.done, total: progress.total, detail: " analyzed", current: detail) {
+            Button("Stop", action: stop)
+                .buttonStyle(.theme(.bordered, height: Theme.Height.small))
+                .help("Pause measuring; it picks up where it left off the next time this folder opens")
+                .accessibilityIdentifier("library.assist.stop")
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("analysis-progress")
     }
 }
 
@@ -739,4 +738,3 @@ struct EmptyStateView: View {
         .accessibilityIdentifier("library.empty")
     }
 }
-

@@ -41,5 +41,13 @@ jobs:
       - name: Build release FFI and test Swift
         run: ./build-ffi.sh && swift build -c release && swift test -c release
         working-directory: apps/mac
+        env:
+          TESSERA_FIRST_RUN_EVIDENCE: ${{ runner.temp }}/tessera-first-run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-run-screenshots
+          path: ${{ runner.temp }}/tessera-first-run/*.png
+          if-no-files-found: warn
       - run: bash Support/release/test-release.sh
         working-directory: apps/mac

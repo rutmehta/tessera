@@ -206,7 +206,7 @@ public final class ThumbnailLoader: @unchecked Sendable {
         let id = UUID()
         let key: FlightKey
         let item: PhotoItem
-        let priority: Operation.QueuePriority
+        var priority: Operation.QueuePriority
         let drain: PreviewFlightDrain
         var subscribers: [UUID: Subscriber] = [:]
         var task: Task<Void, Never>?
@@ -268,7 +268,9 @@ public final class ThumbnailLoader: @unchecked Sendable {
             for tier in [PreviewTier.thumbnail, .preview] {
                 let limit = tier == .thumbnail ? pendingLimit : 2
                 while pending.filter({ $0.key.tier == tier }).count > limit {
-                    guard let index = pending.firstIndex(where: { $0.key.tier == tier }) else { break }
+                    guard let index = pending.indices.filter({ pending[$0].key.tier == tier }).min(by: {
+                        pending[$0].priority.rawValue < pending[$1].priority.rawValue
+                    }) else { break }
                     let flight = pending.remove(at: index)
                     flights.removeValue(forKey: flight.key)
                     removed.append((Array(flight.subscribers.values), flight.drain))
@@ -382,7 +384,12 @@ public final class ThumbnailLoader: @unchecked Sendable {
         let flight = lock.withLock {
             let key = FlightKey(image: Self.key(item), tier: tier)
             let flight: Flight
-            if let existing = flights[key] { flight = existing }
+            if let existing = flights[key] {
+                flight = existing
+                if flight.task == nil, priority.rawValue > flight.priority.rawValue {
+                    flight.priority = priority
+                }
+            }
             else {
                 let preceding = running.values.first { $0.key == key }?.drain
                 flight = Flight(item: item, tier: tier, priority: priority,
@@ -437,6 +444,7 @@ public final class ThumbnailLoader: @unchecked Sendable {
                 let flight = pending.remove(at: index)
                 running[flight.id] = flight
                 let queue = queue
+                let priority = flight.priority
                 let beforeRender = beforeRender
                 let afterDelivery = afterDelivery
                 let proxyRetryWait = proxyRetryWait
@@ -454,7 +462,7 @@ public final class ThumbnailLoader: @unchecked Sendable {
                     var eventsEnded = false
                     while !Task.isCancelled {
                         let result = await Self.renderQueued(flight.item, tier: flight.key.tier,
-                                                             priority: flight.priority, queue: queue,
+                                                             priority: priority, queue: queue,
                                                              beforeRender: beforeRender)
                         guard !Task.isCancelled else { return }
                         if result.proxyRequestFailed {

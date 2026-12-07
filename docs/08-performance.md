@@ -36,7 +36,8 @@ Goal: noticeably faster than Lightroom Classic and Photoshop on the same hardwar
 
 ## Loupe neighbour prefetch (verified)
 
-`LoupeController.selectionDidChange` (apps/mac/Sources/Tessera/Loupe/LoupeView.swift) requests the
-preview tier for positions +1, -1 and +2 at `.low` priority on every selection change outside review
-editing, and cancels stale requests on the next step, so a next/previous step finds its preview in
-`loader.cached`. The `loupe-step` bench in `tools/bench` tracks the cached-step cost in CI.
+`LoupeController.selectionDidChange` requests low-priority previews for positions +1, -1 and +2
+outside review editing. When stepping onto a neighbor, it attaches the focused request before
+releasing the old speculative requests so in-flight work can be reused. A queued neighbor inherits
+the focused priority, and speculative work is trimmed first if the queue fills. The `loupe-step`
+benchmark tracks the cached preview read and decode, not time to a presented loupe frame.

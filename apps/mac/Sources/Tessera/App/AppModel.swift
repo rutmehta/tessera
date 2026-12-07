@@ -736,13 +736,11 @@ final class AppModel {
         }
     }
 
-    /// Drag-a-folder: a dropped folder opens, a dropped file opens its folder. Returns whether it was taken.
     @discardableResult
     func openDroppedURLs(_ urls: [URL]) -> Bool {
-        guard let url = urls.first(where: { $0.isFileURL }) else { return false }
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return false }
-        openFolder(isDirectory.boolValue ? url : url.deletingLastPathComponent())
+        guard !isLoading, urls.count == 1, let url = urls.first, url.isFileURL,
+              (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return false }
+        openFolder(url)
         return true
     }
 
