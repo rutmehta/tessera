@@ -1,4 +1,4 @@
-use crate::{Console, schema};
+use crate::{AppConnection, AppReply, Console, schema};
 use base64::Engine as _;
 use engine_api::{
     EngineError,
@@ -17,19 +17,36 @@ use std::sync::{Arc, Mutex};
 /// one mutex serializes mutations and comparisons within this server instance.
 #[derive(Clone)]
 pub struct Server {
-    console: Arc<Mutex<Console>>,
+    target: Target,
+}
+
+#[derive(Clone)]
+enum Target {
+    Headless(Arc<Mutex<Console>>),
+    Attached(AppConnection),
 }
 impl Server {
     pub fn new(console: Console) -> Self {
         Self {
-            console: Arc::new(Mutex::new(console)),
+            target: Target::Headless(Arc::new(Mutex::new(console))),
+        }
+    }
+    pub fn attached(connection: AppConnection) -> Self {
+        Self {
+            target: Target::Attached(connection),
         }
     }
     async fn with_console<T: Send + 'static>(
         &self,
         f: impl FnOnce(&mut Console) -> Result<T, ErrorData> + Send + 'static,
     ) -> Result<T, ErrorData> {
-        let console = self.console.clone();
+        let Target::Headless(console) = &self.target else {
+            return Err(ErrorData::invalid_params(
+                "catalog resources are not available in app-attached mode",
+                None,
+            ));
+        };
+        let console = console.clone();
         tokio::task::spawn_blocking(move || {
             let mut console = console
                 .lock()
@@ -42,6 +59,9 @@ impl Server {
 }
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
+        if matches!(self.target, Target::Attached(_)) {
+            return serde_json::from_value(json!({"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"tessera-mcp","version":env!("CARGO_PKG_VERSION")},"instructions":"Connected to a running Tessera app. Use commands to discover actions, controls to discover addressable widgets, and screenshot to inspect the current window."})).expect("valid static server config");
+        }
         serde_json::from_value(json!({"protocolVersion":"2025-03-26","capabilities":{"tools":{},"resources":{}},"serverInfo":{"name":"tessera-mcp","version":env!("CARGO_PKG_VERSION")},"instructions":"Non-generative photo editing. Recipe mutations accept rationale, group, and expect_recipe; layered-document tools (open_document … list_layers) accept rationale, group, and expect_head, and each edit is one Agent history entry. actions_record/actions_stop/actions_play record and replay tool calls. Export and indexing complete synchronously. See crate README for engine limitations."})).expect("valid static server config")
     }
     fn supported_protocol_versions(&self) -> std::borrow::Cow<'static, [ProtocolVersion]> {
@@ -52,23 +72,53 @@ impl ServerHandler for Server {
         _: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        model(json!({"tools":schema::tools()}))
+        let tools = match &self.target {
+            Target::Headless(_) => schema::tools(),
+            Target::Attached(_) => schema::registry_tools(true),
+        };
+        model(json!({"tools":tools}))
     }
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
         _: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let name = request.name.to_string();
+        let mut name = request.name.to_string();
         let args = Value::Object(request.arguments.unwrap_or_default());
-        schema::validate(&name, &args)
-            .map_err(|message| ErrorData::invalid_params(message, None))?;
-        // Deserialize before executing: malformed wire arguments are JSON-RPC
-        // errors, whereas valid operations that fail are MCP tool errors.
-        let input = Input::parse(&name, args)?;
-        self.with_console(move |console| dispatch(console, input))
-            .await
-            .map(Into::into)
+        let named = name != "command";
+        let args = if named {
+            args
+        } else {
+            let invoke: schema::InvokeCommand = arguments(args)?;
+            name = invoke.command;
+            Value::Object(invoke.params)
+        };
+        let result = match &self.target {
+            Target::Headless(_) if named && name == "commands" => {
+                arguments::<schema::NoArguments>(args)?;
+                success(text(schema::commands()))
+            }
+            Target::Headless(_) => {
+                self.with_console(move |console| run_command(console, &name, args))
+                    .await
+            }
+            Target::Attached(connection) => {
+                if named {
+                    if !["commands", "controls", "screenshot"].contains(&name.as_str()) {
+                        return Err(ErrorData::invalid_params(
+                            format!("unknown attached tool `{name}`; discover IDs with commands"),
+                            None,
+                        ));
+                    }
+                    arguments::<schema::NoArguments>(args.clone())?;
+                }
+                let connection = connection.clone();
+                tokio::task::spawn_blocking(move || attached_call(&connection, &name, args))
+                    .await
+                    .map_err(|e| ErrorData::internal_error(e.to_string(), None))?
+            }
+        };
+        result.map(Into::into)
     }
     async fn list_resources(
         &self,
@@ -97,6 +147,47 @@ impl ServerHandler for Server {
             .map(Into::into)
     }
 }
+
+pub fn run_command(
+    console: &mut Console,
+    command: &str,
+    params: Value,
+) -> Result<CallToolResult, ErrorData> {
+    schema::validate(command, &params)
+        .map_err(|message| ErrorData::invalid_params(message, None))?;
+    dispatch(console, Input::parse(command, params)?)
+}
+
+fn attached_call(
+    connection: &AppConnection,
+    command: &str,
+    params: Value,
+) -> Result<CallToolResult, ErrorData> {
+    let response = connection
+        .call(command, params)
+        .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
+    match response {
+        AppReply::Ok(result) if command == "screenshot" => {
+            let data = result["data"]
+                .as_str()
+                .filter(|data| !data.is_empty() && result["mime_type"] == "image/png")
+                .ok_or_else(|| ErrorData::internal_error("invalid screenshot reply", None))?;
+            success(json!({"type":"image","data":data,"mimeType":"image/png"}))
+        }
+        AppReply::Ok(result) => success(text(result)),
+        AppReply::Error { code, message } if code == "invalid_params" => {
+            Err(ErrorData::invalid_params(message, None))
+        }
+        AppReply::Error { code, message } => model(json!({
+            "isError":true,"content":[text(json!({"error":{"code":code,"message":message}}))]
+        })),
+    }
+}
+
+fn success(content: Value) -> Result<CallToolResult, ErrorData> {
+    model(json!({"isError":false,"content":[content]}))
+}
+
 enum Input {
     StageChannel(schema::StageChannelRaster),
     Library(Box<LibraryToolRequest>),

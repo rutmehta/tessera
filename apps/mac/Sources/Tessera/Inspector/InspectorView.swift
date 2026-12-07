@@ -92,25 +92,25 @@ struct SelectionPanel: View {
         let s = model.focusedState
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.xs) {
-                DecisionChip(title: "Reject", key: "X", on: s.decision == .reject, color: Theme.Palette.reject) { model.perform(.reject) }
-                DecisionChip(title: "Undecided", key: "U", on: s.decision == .undecided, color: Theme.Palette.textSecondary) { model.perform(.undecided) }
-                DecisionChip(title: "Keep", key: "P", on: s.decision == .keep, color: Theme.Palette.keep) { model.perform(.keep) }
+                DecisionChip(title: "Reject", key: "X", on: s.decision == .reject, color: Theme.Palette.reject) { model.dispatch(.cull(.reject)) }
+                DecisionChip(title: "Undecided", key: "U", on: s.decision == .undecided, color: Theme.Palette.textSecondary) { model.dispatch(.cull(.undecided)) }
+                DecisionChip(title: "Keep", key: "P", on: s.decision == .keep, color: Theme.Palette.keep) { model.dispatch(.cull(.keep)) }
             }
             HStack(spacing: Theme.Space.xs) {
                 ForEach(1...3, id: \.self) { g in
                     DecisionChip(title: CullState.gradeNames[g], key: "\(g)", on: s.grade == g, color: Theme.Palette.keep) {
-                        model.perform(.grade(UInt8(g)))
+                        model.dispatch(.cull(.grade(UInt8(g))))
                     }
                 }
             }
             HStack(spacing: Theme.Space.xs) {
                 ForEach(6...9, id: \.self) { m in
                     DecisionChip(title: "", key: "\(m)", on: s.mark == m, color: MarkStyle.color(UInt8(m)), swatch: true) {
-                        model.perform(.mark(UInt8(m)))
+                        model.dispatch(.cull(.mark(UInt8(m))))
                     }
                     .help(MarkStyle.name(UInt8(m)))
                 }
-                DecisionChip(title: model.basketTarget, key: "B", on: s.inBasket, color: Theme.Palette.basket) { model.perform(.toggleBasket) }
+                DecisionChip(title: model.basketTarget, key: "B", on: s.inBasket, color: Theme.Palette.basket) { model.dispatch(.cull(.toggleBasket)) }
                     .help("Add to / remove from the basket target album")
             }
             if s.mark != 0 {
@@ -184,7 +184,7 @@ struct AdjustmentSlider: NSViewRepresentable {
     func makeNSView(context: Context) -> ValueSlider {
         let s = ValueSlider(frame: .zero)
         s.title = key.title
-        s.setAccessibilityIdentifier("develop.basic.\(key.rawValue)")
+        s.setAccessibilityIdentifier(AppControlID.basic(key))
         s.setAccessibilityLabel(key.title)
         s.minValue = key.range.lowerBound
         s.maxValue = key.range.upperBound
@@ -195,7 +195,8 @@ struct AdjustmentSlider: NSViewRepresentable {
         let coordinator = context.coordinator
         s.onChange = { [weak model] value, isFinal in
             guard let model, let id = coordinator.itemID else { return }
-            model.setAdjustment(key, value, final: isFinal, for: id)
+            if isFinal { model.dispatch(.adjustment(key, value, itemID: id)) }
+            else { model.setAdjustment(key, value, final: false, for: id) }
         }
         return s
     }

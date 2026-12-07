@@ -11,20 +11,22 @@ async fn main() -> std::process::ExitCode {
     }
 }
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args_os().skip(1);
-    let mut app = None;
-    while let Some(arg) = args.next() {
-        if arg == "--help" || arg == "-h" {
-            eprintln!("Usage: tessera-mcp --app-dir <directory>\nMCP JSON-RPC over stdin/stdout.");
+    const USAGE: &str = "Usage: tessera-mcp (--app-dir <directory> | --connect <socket>)";
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let server = match args.as_slice() {
+        [option] if option == "--help" || option == "-h" => {
+            eprintln!("{USAGE}\nMCP JSON-RPC over stdin/stdout.");
             return Ok(());
         }
-        if arg != "--app-dir" || app.is_some() {
-            return Err("expected --app-dir <directory>".into());
+        [option, path] if option == "--app-dir" => {
+            tessera_mcp::Server::new(tessera_mcp::Console::open(PathBuf::from(path))?)
         }
-        app = Some(PathBuf::from(args.next().ok_or("missing --app-dir value")?));
-    }
-    let console = tessera_mcp::Console::open(app.ok_or("--app-dir is required")?)?;
-    tessera_mcp::Server::new(console)
+        [option, path] if option == "--connect" => {
+            tessera_mcp::Server::attached(tessera_mcp::AppConnection::new(path))
+        }
+        _ => return Err(USAGE.into()),
+    };
+    server
         .serve(rmcp::transport::stdio())
         .await?
         .waiting()

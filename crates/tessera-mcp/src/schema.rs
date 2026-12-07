@@ -119,7 +119,48 @@ pub(crate) const EXTRA: [&str; 10] = [
     "stage_channel_raster",
 ];
 
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct InvokeCommand {
+    pub command: String,
+    #[serde(default)]
+    pub params: serde_json::Map<String, Value>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NoArguments {}
+
 pub fn tools() -> Vec<Value> {
+    let mut tools = command_tools();
+    tools.extend(registry_tools(false));
+    tools
+}
+
+pub fn commands() -> Value {
+    json!({"commands":command_tools().into_iter().map(|tool| json!({
+        "id":tool["name"],
+        "description":tool["description"],
+        "inputSchema":tool["inputSchema"]
+    })).collect::<Vec<_>>()})
+}
+
+pub(crate) fn registry_tools(attached: bool) -> Vec<Value> {
+    let empty = schemars::schema_for!(NoArguments);
+    let mut tools = vec![
+        json!({"name":"commands","description":"Discover commands and their JSON parameter schemas for the current target.","inputSchema":empty}),
+        json!({"name":"command","description":"Run a command by stable ID. Use commands to discover the supported IDs and parameters.","inputSchema":schemars::schema_for!(InvokeCommand)}),
+    ];
+    if attached {
+        tools.extend([
+            json!({"name":"controls","description":"List addressable controls in the active Tessera window.","inputSchema":empty}),
+            json!({"name":"screenshot","description":"Capture the current Tessera window as a PNG image.","inputSchema":empty}),
+        ]);
+    }
+    tools
+}
+
+fn command_tools() -> Vec<Value> {
     let mut schemas = wire::engine_schemas();
     schemas.extend(wire::document_schemas());
     schemas.extend(wire::library_schemas());
@@ -304,6 +345,9 @@ fn known_keys(schema: &Value, input: &Value) -> Result<(), String> {
 /// Validate with the same serde declarations used by the schema derives, then
 /// let the original engine deserializer validate custom IDs and invariants.
 pub(crate) fn validate(name: &str, input: &Value) -> Result<(), String> {
+    if !input.is_object() {
+        return Err("command parameters must be a JSON object".into());
+    }
     if let Some(index) = engine_api::tools::LibraryToolCall::NAMES
         .iter()
         .position(|n| *n == name)

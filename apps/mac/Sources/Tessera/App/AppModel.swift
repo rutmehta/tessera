@@ -1937,7 +1937,7 @@ final class AppModel {
 
     // MARK: Navigation
 
-    enum Move { case left, right, up, down }
+    enum Move: Equatable { case left, right, up, down }
 
     /// Grid: spatial arrows. Loupe: one frame at a time. `groupwise` (⌥ + arrows): ←/→ between groups,
     /// ↑/↓ within a group (docs/06 §3). Unfiltered, group moves come from the Rust session.
@@ -2030,21 +2030,22 @@ final class AppModel {
 
     // MARK: Culling
 
-    func perform(_ action: CullAction) {
-        guard !isPhotoEditing, !isReviewing else { return }
+    @discardableResult
+    func perform(_ action: CullAction) -> Bool {
+        guard !isPhotoEditing, !isReviewing else { return false }
         if let pair = compare {
-            run { try self.cull.apply(action, to: [pair.activeID]) }
-            return
+            return run { try self.cull.apply(action, to: [pair.activeID]) }
         }
-        guard let f = focus else { return }
+        guard let f = focus else { return false }
         let positions = selection.contains(f) ? selection : IndexSet(integer: f)
         let ids = positions.map { visible[$0] }
-        guard run({ try self.cull.apply(action, to: ids) }) else { return }
+        guard run({ try self.cull.apply(action, to: ids) }) else { return false }
         if isBurstViewShown, action.advances, positions.count == 1 {
             advanceInBurst(from: f)
         } else if autoAdvance, action.advances, positions.count == 1, f + 1 < visible.count {
             select(position: f + 1)
         }
+        return true
     }
 
     /// Visible item ids in display order.
@@ -3115,17 +3116,19 @@ final class AppModel {
 
     /// Hot path from the NSControl slider: no SwiftUI state is touched while dragging. Values are
     /// coalesced per display frame; the final value (mouse-up) becomes one undo step.
-    func setAdjustment(_ key: BasicKey, _ value: Double, final: Bool, for itemID: Int) {
-        guard let d = develop, d.itemID == itemID, let p = key.parameter else { return }
+    @discardableResult
+    func setAdjustment(_ key: BasicKey, _ value: Double, final: Bool, for itemID: Int) -> Bool {
+        guard let d = develop, d.itemID == itemID, let p = key.parameter else { return false }
         if final, p.isWhiteBalance, value == defaultValue(key) {
             d.setAsShotWhiteBalance()
         } else {
             d.set(p, value, interactive: !final)
         }
-        guard final else { return }
-        d.commit(label: key.historyLabel(value))
+        guard final else { return false }
+        let recorded = d.commit(label: key.historyLabel(value))
         undoDomain = .develop
         developHistory = d.history
+        return recorded
     }
 
     /// Records the live develop changes as one undo step (the develop panels and tools).

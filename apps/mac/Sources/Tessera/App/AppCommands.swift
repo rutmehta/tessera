@@ -61,9 +61,9 @@ struct AppCommands: Commands {
         // culling to the cull session's. In the People view it replays people edits, titled with
         // the engine's description ("Undo Merge People").
         CommandGroup(replacing: .undoRedo) {
-            Button(model.undoMenuTitle) { model.undo() }
+            Button(model.undoMenuTitle) { model.dispatch(.undo) }
                 .keyboardShortcut("z", modifiers: .command)
-            Button(model.redoMenuTitle) { model.redo() }
+            Button(model.redoMenuTitle) { model.dispatch(.redo) }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
         }
         CommandGroup(after: .pasteboard) {
@@ -72,13 +72,13 @@ struct AppCommands: Commands {
         }
         CommandGroup(before: .sidebar) {
             // UX-11: the three modes of the shell (the toolbar's segmented control) and the agent field.
-            Button("Cull") { model.selectShellMode(.cull) }
+            Button("Cull") { model.dispatch(.mode(.cull)) }
                 .shortcut(!docMode, "1", .command)
                 .disabled(docMode)
-            Button("Edit") { model.selectShellMode(.edit) }
+            Button("Edit") { model.dispatch(.mode(.edit)) }
                 .shortcut(!docMode, "2", .command)
                 .disabled(docMode || !(model.canEnterPhotoEdit || model.isPhotoEditing))
-            Button("Deliver") { model.selectShellMode(.deliver) }
+            Button("Deliver") { model.dispatch(.mode(.deliver)) }
                 .shortcut(!docMode, "3", .command)
                 .disabled(docMode)
             Button("Review") { model.enterReview() }
@@ -94,9 +94,9 @@ struct AppCommands: Commands {
                 .disabled(!model.isPhotoEditing && !model.isReviewing)
             Divider()
             // ⌘1 / ⌘2 / ⌘3 are the shell modes above; ⌥⌘1 / 2 / 3 pick the Cull view (G / E / C still route).
-            Button("Grid") { model.requestLibraryViewMode(.grid) }
+            Button("Grid") { model.dispatch(.libraryView(.grid)) }
                 .shortcut(!docMode, "1", [.command, .option])
-            Button("Loupe") { model.requestLibraryViewMode(.loupe) }
+            Button("Loupe") { model.dispatch(.libraryView(.loupe)) }
                 .shortcut(!docMode, "2", [.command, .option])
             Button("Compare") { model.requestLibraryCompare() }
                 .shortcut(!docMode, "3", [.command, .option])
@@ -121,7 +121,7 @@ struct AppCommands: Commands {
                 .disabled(!docMode)
             }
             Divider()
-            Button(model.showInspector ? "Hide Inspector" : "Show Inspector") { model.toggleInspectorPanel() }
+            Button(model.showInspector ? "Hide Inspector" : "Show Inspector") { model.dispatch(.toggleInspector) }
                 .keyboardShortcut("i", modifiers: [.command, .option])
             // UX-11: the source sidebar is hidden by default (its content is the toolbar's folder popover).
             Button(model.librarySidebarShown ? "Hide Library Sidebar" : "Show Library Sidebar") { model.toggleLibrarySidebar() }
@@ -151,18 +151,18 @@ struct AppCommands: Commands {
         }
         CommandMenu("Cull") {
             Group {
-            Button("Reject") { model.perform(.reject) }
-            Button("Undecided") { model.perform(.undecided) }
-            Button("Keep") { model.perform(.keep) }
+            Button("Reject") { model.dispatch(.cull(.reject)) }
+            Button("Undecided") { model.dispatch(.cull(.undecided)) }
+            Button("Keep") { model.dispatch(.cull(.keep)) }
             Divider()
-            Button("Grade 1 · Keep") { model.perform(.grade(1)) }
-            Button("Grade 2 · Good") { model.perform(.grade(2)) }
-            Button("Grade 3 · Best") { model.perform(.grade(3)) }
+            Button("Grade 1 · Keep") { model.dispatch(.cull(.grade(1))) }
+            Button("Grade 2 · Good") { model.dispatch(.cull(.grade(2))) }
+            Button("Grade 3 · Best") { model.dispatch(.cull(.grade(3))) }
             Divider()
             ForEach([UInt8(6), 7, 8, 9], id: \.self) { m in
-                Button("Mark \(m): \(MarkStyle.name(m))") { model.perform(.mark(m)) }
+                Button("Mark \(m): \(MarkStyle.name(m))") { model.dispatch(.cull(.mark(m))) }
             }
-            Button("Add to / Remove from \(model.basketTarget)") { model.perform(.toggleBasket) }
+            Button("Add to / Remove from \(model.basketTarget)") { model.dispatch(.cull(.toggleBasket)) }
             Menu("Basket Target: \(model.basketTarget)") {
                 ForEach(model.albums) { album in
                     Toggle(album.name, isOn: Binding(get: { album.name == model.basketTarget },

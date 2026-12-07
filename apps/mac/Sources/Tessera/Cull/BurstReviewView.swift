@@ -371,10 +371,10 @@ private struct BurstActions: View {
             .disabled(single)
             .help(single ? "A single frame has no burst to decide" : "Keep the agent's pick and reject the other frames of this burst (K), one undo step")
             .accessibilityIdentifier("library.cull.burst.keepPick")
-            action("P", "Keep this one", help: "Keep the focused frame (P)") { model.perform(.keep) }
-                .accessibilityIdentifier("library.cull.burst.keep")
-            action("X", "Reject this one", help: "Reject the focused frame (X)") { model.perform(.reject) }
-                .accessibilityIdentifier("library.cull.burst.reject")
+            action("P", "Keep this one", help: "Keep the focused frame (P)") { model.dispatch(.cull(.keep)) }
+                .accessibilityIdentifier(AppControlID.burstKeep)
+            action("X", "Reject this one", help: "Reject the focused frame (X)") { model.dispatch(.cull(.reject)) }
+                .accessibilityIdentifier(AppControlID.burstReject)
             Spacer()
             action("⌥←", nil, help: "Previous burst (⌥←)") { model.moveBurst(-1) }
                 .accessibilityLabel("Previous burst")

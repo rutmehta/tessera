@@ -10,6 +10,55 @@ manifest inherits the [SDK workspace license](https://github.com/modelcontextpro
 The server negotiates MCP 2025-03-26 and supports initialize, tools/list,
 tools/call, resources/list, and resources/read.
 
+## Command discovery and dispatch
+
+Call `commands` with `{}` to get `{"commands":[{"id", "description",
+"inputSchema"}, …]}`. Each `inputSchema` describes the `params` object for
+`command`. For example, call `command` with
+`{"command":"list_images","params":{"query":"trees"}}`. Omitting `params`
+supplies `{}`. A legacy named tool is an alias for the same headless command ID
+and keeps its existing fields and result. The CLI exposes the same catalog and
+dispatcher as `tessera commands` and `tessera command <id> --params '<object>'`.
+
+## Control the running macOS app
+
+Quit Tessera first, then launch it with an explicit private socket:
+
+```sh
+socket_dir=$(mktemp -d /tmp/tessera-control.XXXXXX)
+open -a Tessera --args --command-socket "$socket_dir/app.sock"
+tessera --connect "$socket_dir/app.sock" commands
+tessera --connect "$socket_dir/app.sock" controls
+```
+
+For MCP, launch `tessera-mcp --connect "$socket_dir/app.sock"` as the stdio
+server instead of using `--app-dir`. Attachment is opt-in, Unix socket only,
+and accepts clients of the same macOS user. Only enable it while you trust the
+local clients running under that account. The app removes its socket on normal
+exit; after an unclean exit use a fresh directory rather than reusing that path.
+The attached process never opens the live catalog itself. Headless engine
+commands and resources remain on the headless endpoint.
+
+The attached registry contains workspace/navigation, cull, history and widget
+actions. `controls` lists the addressable toolbar, burst and visible Basic
+sliders, with the existing accessibility ID, enabled state and command
+(`control.activate` or `control.set_value`). This is an allowlist, not generic
+Accessibility scripting: arbitrary OS input, destructive document actions
+and arbitrary widget presses are not exposed. Re-discover controls after
+changing modes or selection. Commands share the app's native edit and cull
+history: a successful photo mutation is one undo step, also reachable with
+⌘Z and `history.undo`. Mode, selection and inspector navigation are view actions.
+
+```json
+{"command":"control.set_value","params":{"id":"develop.basic.exposure","value":0.35}}
+```
+
+`screenshot` takes `{}` and returns MCP image content (`image/png`). It captures
+the current app window, not the display. macOS Screen Recording permission is
+required; child windows such as sheets and popovers are not included. For the
+CLI, `tessera --connect <socket> command screenshot` returns a JSON
+`{"mime_type":"image/png","data":"<base64>"}` object.
+
 ## Tools and console
 
 All thirteen engine tool names are exposed: `set_tone`, `create_mask`,

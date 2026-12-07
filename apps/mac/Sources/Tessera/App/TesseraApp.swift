@@ -105,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     }()
     private var keyRouter: KeyRouter?
+    private var commandBridge: AppCommandBridge?
     private var backgroundAuditWindow: BackgroundAuditWindow?
     private let nonactivating = ProcessInfo.processInfo.arguments.contains("--nonactivating")
 
@@ -153,6 +154,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         func value(after flag: String) -> String? {
             guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
             return args[i + 1]
+        }
+        if args.contains("--command-socket") {
+            if let socketPath = value(after: "--command-socket") {
+                do {
+                    let registry = AppCommandRegistry(model: model)
+                    commandBridge = try AppCommandBridge(socketPath: socketPath) { await registry.handle($0) }
+                } catch {
+                    NSLog("Command bridge did not start: %@", String(describing: error))
+                }
+            } else {
+                NSLog("--command-socket requires an absolute path in a private directory.")
+            }
         }
         if let path = value(after: "--read-only-folder") {
             let folder = URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
@@ -326,6 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Closes the camera session (finishing accepted downloads) before the process exits.
     func applicationWillTerminate(_ notification: Notification) {
+        commandBridge?.stop()
         AppModel.shared.tether.disconnect()
     }
 
