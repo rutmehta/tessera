@@ -74,6 +74,7 @@ final class PresetsEvidenceTests: XCTestCase {
 
         // The close guard blocks a window close while a develop session is unresolved, and it reads
         // the shared model: leaving an edit open here would fail the close-guard suite that runs next.
+        model.leavePhotoEditForLibraryChange()
         let quiet = Date().addingTimeInterval(60)
         while Date() < quiet, model.develop != nil || model.developRecovery.hasUnresolvedSessions {
             try await Task.sleep(for: .milliseconds(20))
