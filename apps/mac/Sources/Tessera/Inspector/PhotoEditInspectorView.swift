@@ -119,7 +119,6 @@ private struct LooksSection: View {
     @State private var category = BuiltInPreset.Category.natural
 
     var body: some View {
-        _ = tools.revision
         let group = tools.latestPresetGroup
         EditSection("Looks", readout: group?.name.replacingOccurrences(of: "Preset: ", with: ""),
                     identifier: "looks") {
