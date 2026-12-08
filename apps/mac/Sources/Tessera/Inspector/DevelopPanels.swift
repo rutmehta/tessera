@@ -633,45 +633,10 @@ struct PresetsPanel: View {
     @State private var saving = false
     @State private var name = ""
     @State private var groups = PresetGroup.defaultSelection
-    @State private var category: BuiltInPreset.Category?
 
     var body: some View {
         let ready = model.developStatus == .ready
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            SubHeader("Looks")
-            Picker("Category", selection: $category) {
-                Text("All").tag(BuiltInPreset.Category?.none)
-                ForEach(BuiltInPreset.Category.allCases) { c in Text(c.title).tag(BuiltInPreset.Category?.some(c)) }
-            }
-            .pickerStyle(.menu).labelsHidden().controlSize(.small)
-            .accessibilityIdentifier("develop.looks.category").accessibilityLabel("Look category")
-            let looks = BuiltInPresets.presets(in: category)
-            ForEach(looks) { look in
-                Button { tools.applyBuiltIn(look) } label: {
-                    HStack {
-                        Text(look.name).font(Theme.Fonts.caption).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                        Spacer()
-                        if category == nil {
-                            Text(look.category.title).font(Theme.Fonts.caption).foregroundStyle(Theme.textTertiary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.theme(.borderless, height: Theme.Height.regular))
-                .accessibilityIdentifier("develop.looks.apply.\(look.id)").accessibilityLabel("Apply look \(look.name)")
-            }
-            if let group = tools.latestPresetGroup {
-                HStack {
-                    Text(group.name).font(Theme.Fonts.captionMedium).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                    Spacer()
-                    Text(AgentFade.percent(group.amount)).font(Theme.Fonts.captionNumeric).foregroundStyle(Theme.textSecondary)
-                        .accessibilityIdentifier("develop.looks.amount.readout")
-                }
-                .frame(height: Theme.Height.regular)
-                AmountSlider(group: group, tools: tools)
-                    .frame(height: Theme.Height.slider)
-                    .accessibilityIdentifier("develop.looks.amount")
-            }
             SubHeader("My Presets")
             if tools.presets.isEmpty {
                 Hint("No presets yet. Save the current look (all or some panels) to reuse it on other photos.")

@@ -90,18 +90,18 @@ public enum BuiltInPresets {
             make("portrait-dramatic", "Dramatic", .portrait, tone: ["contrast": 24, "highlights": -22, "shadows": -12, "blacks": -14, "clarity": 12], color: ["saturation": -14], vignette: -26, grain: 8),
             // Landscape
             make("landscape-vivid", "Vivid", .landscape, tone: ["contrast": 14, "dehaze": 10, "clarity": 14, "texture": 14], color: ["vibrance": 26, "saturation": 6], hslSat: ["green": 10, "blue": 10], sharpen: 16),
-            make("landscape-dawn", "Sunrise", .landscape, tone: ["exposure": 0.1, "highlights": -28, "shadows": 24, "contrast": 8, "dehaze": 6], color: ["vibrance": 18], midtones: (30, 10, 0), highlights: (38, 20, 0), shadows: (240, 12, 0)),
+            make("landscape-dawn", "Sunrise", .landscape, tone: ["exposure": 0.1, "highlights": -28, "shadows": 24, "contrast": 8, "dehaze": 6], color: ["vibrance": 18], shadows: (240, 12, 0), midtones: (30, 10, 0), highlights: (38, 20, 0)),
             make("landscape-moody", "Moody Sky", .landscape, tone: ["exposure": -0.2, "contrast": 16, "highlights": -30, "dehaze": 16, "clarity": 16], color: ["saturation": -10, "vibrance": 6], hslLum: ["blue": -22, "aqua": -16], vignette: -20),
-            make("landscape-forest", "Deep Forest", .landscape, tone: ["contrast": 10, "shadows": 12, "dehaze": 8, "clarity": 10], color: ["vibrance": 12], hslHue: ["green": -8, "yellow": -8], hslSat: ["green": 14], hslLum: ["green": -14], shadows: (170, 10, 0)),
-            make("landscape-coast", "Coastal", .landscape, tone: ["exposure": 0.2, "contrast": 8, "dehaze": 8, "whites": 10], color: ["vibrance": 18], hslSat: ["aqua": 16, "blue": 12], hslLum: ["aqua": -8], shadows: (200, 10, 0)),
-            make("landscape-autumn", "Autumn", .landscape, tone: ["contrast": 12, "clarity": 10, "dehaze": 6], color: ["vibrance": 16], hslSat: ["orange": 16, "yellow": 14, "red": 10], hslHue: ["yellow": -10, "green": -14], highlights: (40, 14, 0)),
+            make("landscape-forest", "Deep Forest", .landscape, tone: ["contrast": 10, "shadows": 12, "dehaze": 8, "clarity": 10], color: ["vibrance": 12], shadows: (170, 10, 0), hslSat: ["green": 14], hslLum: ["green": -14], hslHue: ["green": -8, "yellow": -8]),
+            make("landscape-coast", "Coastal", .landscape, tone: ["exposure": 0.2, "contrast": 8, "dehaze": 8, "whites": 10], color: ["vibrance": 18], shadows: (200, 10, 0), hslSat: ["aqua": 16, "blue": 12], hslLum: ["aqua": -8]),
+            make("landscape-autumn", "Autumn", .landscape, tone: ["contrast": 12, "clarity": 10, "dehaze": 6], color: ["vibrance": 16], highlights: (40, 14, 0), hslSat: ["orange": 16, "yellow": 14, "red": 10], hslHue: ["yellow": -10, "green": -14]),
             // Film
             make("film-warm-negative", "Warm Negative", .film, tone: ["contrast": 10, "blacks": 14, "highlights": -10], color: ["saturation": 4], shadows: (205, 14, 0), highlights: (42, 20, 0), grain: 24),
             make("film-faded", "Faded Kodak", .film, tone: ["contrast": -10, "blacks": 26, "highlights": -8, "whites": -6], color: ["saturation": -10], shadows: (190, 14, 0), highlights: (50, 18, 0), grain: 30),
             make("film-cool-slide", "Cool Slide", .film, tone: ["contrast": 20, "whites": 8, "blacks": -8], color: ["saturation": 10], shadows: (215, 16, 0), highlights: (180, 8, 0), vignette: -10, grain: 14),
             make("film-vivid-reversal", "Vivid Reversal", .film, tone: ["contrast": 24, "blacks": -14], color: ["saturation": 18, "vibrance": 10], vignette: -14, grain: 12),
             make("film-pastel", "Pastel 400", .film, tone: ["exposure": 0.2, "contrast": -16, "blacks": 20, "shadows": 12], color: ["saturation": -12], shadows: (330, 12, 0), highlights: (60, 12, 0), grain: 22),
-            make("film-instant", "Instant", .film, tone: ["contrast": 6, "blacks": 18, "highlights": -14], color: ["saturation": -4], midtones: (50, 14, 0), shadows: (150, 14, 0), vignette: -30, grain: 18),
+            make("film-instant", "Instant", .film, tone: ["contrast": 6, "blacks": 18, "highlights": -14], color: ["saturation": -4], shadows: (150, 14, 0), midtones: (50, 14, 0), vignette: -30, grain: 18),
             make("film-cross", "Cross Process", .film, tone: ["contrast": 20, "blacks": 6], color: ["saturation": 6], shadows: (170, 26, 0), highlights: (55, 30, 0), balance: 10, grain: 16),
             // B&W
             make("bw-classic", "Classic B&W", .blackAndWhite, tone: ["contrast": 14, "clarity": 8], color: mono, sharpen: 10),

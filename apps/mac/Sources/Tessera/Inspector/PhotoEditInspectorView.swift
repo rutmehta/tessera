@@ -92,6 +92,7 @@ private struct PhotoDevelopPanels: View {
                 .padding(.bottom, Theme.Space.s)
                 .help("Luminance of the photo as shown; a mark in a corner means that end clips")
             DevelopQuickActions(model: model, tools: tools)
+            LooksSection(model: model, tools: tools)
             LightSection(model: model, tools: tools)
             ColorSection(model: model, tools: tools)
             DetailSection(model: model, tools: tools)
@@ -103,6 +104,71 @@ private struct PhotoDevelopPanels: View {
             EditsSection(model: model, tools: tools)
         }
         .developContext(model, tools)
+    }
+}
+
+// MARK: - Looks
+
+/// The curated looks (roadmap TESS-2 #4): one row of categories, a grid of that category's looks,
+/// and the Amount fader (0–200 %) of the newest preset on the photo. A look is one history group,
+/// so the fader fades it toward the photo underneath or pushes it past itself, and one undo
+/// removes it. The photo updates live as each look is applied (a group, not a saved copy).
+private struct LooksSection: View {
+    let model: AppModel
+    let tools: DevelopTools
+    @State private var category = BuiltInPreset.Category.natural
+
+    var body: some View {
+        _ = tools.revision
+        let group = tools.latestPresetGroup
+        EditSection("Looks", readout: group?.name.replacingOccurrences(of: "Preset: ", with: ""),
+                    identifier: "looks") {
+            Picker("Category", selection: $category) {
+                ForEach(BuiltInPreset.Category.allCases) { c in Text(c.title).tag(c) }
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            .accessibilityIdentifier("develop.looks.category").accessibilityLabel("Look category")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.xs), count: 2),
+                      spacing: Theme.Space.xs) {
+                ForEach(BuiltInPresets.presets(in: category)) { look in
+                    LookTile(look: look, applied: group?.name == "Preset: \(look.name)") {
+                        tools.applyBuiltIn(look)
+                    }
+                }
+            }
+            if let group {
+                AmountSlider(group: group, tools: tools)
+                    .frame(height: Theme.Height.slider)
+                    .accessibilityIdentifier("develop.looks.amount")
+            }
+        }
+        .disabled(model.developStatus != .ready)
+    }
+}
+
+/// One look: its name, accented while it is the photo's current look.
+private struct LookTile: View {
+    let look: BuiltInPreset
+    let applied: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(look.name)
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(applied ? Theme.accent : Theme.textPrimary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: Theme.Height.regular)
+                .background(RoundedRectangle(cornerRadius: Theme.Radius.card)
+                    .fill(applied ? Theme.accent.opacity(0.12) : Theme.canvas))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card)
+                    .strokeBorder(applied ? Theme.accent : Theme.hairlineStrong,
+                                  lineWidth: Theme.Space.hairline))
+        }
+        .buttonStyle(.plain)
+        .help("Apply the \(look.name) look (one undo step; fade it with Amount)")
+        .accessibilityIdentifier("develop.looks.apply.\(look.id)")
+        .accessibilityLabel("Apply look \(look.name)")
     }
 }
 
