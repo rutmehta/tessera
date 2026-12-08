@@ -70,6 +70,42 @@ pub fn measure() -> Result<Vec<Value>> {
         Ok(())
     })?;
 
+    sample(
+        &mut rows,
+        "cold-start-grid",
+        "reopen-100k-first-page-v1",
+        || {
+            let reopened = index::Index::open(&db)?;
+            let page = index::Query {
+                limit: 200,
+                ..Default::default()
+            };
+            ensure!(black_box(reopened.search(&page)?).len() == 200);
+            Ok(())
+        },
+    )?;
+
+    let folder = dir.path().join("folder-open");
+    std::fs::create_dir(&folder)?;
+    for n in 0..500_u32 {
+        std::fs::write(
+            folder.join(format!("IMG_{n:04}.jpg")),
+            [0xFF, 0xD8, 0xFF, 0xD9],
+        )?;
+    }
+    let mut opens = 0_u32;
+    sample(&mut rows, "folder-open", "scan-500-jpg-v1", || {
+        opens += 1;
+        let mut fresh = index::Index::open(dir.path().join(format!("folder-open-{opens}.db")))?;
+        let seen = fresh.scan(
+            &folder,
+            &index::NoopSidecarReader,
+            &index::NoopMetadataProvider,
+        )?;
+        ensure!(seen == 500, "scan indexed {seen} files");
+        Ok(())
+    })?;
+
     let path = sidecar::Sidecar::paths(dir.path().join("image.raw"));
     let document = sidecar::RecipeDocument::default();
     let packet =
@@ -101,6 +137,29 @@ pub fn measure() -> Result<Vec<Value>> {
     })?;
     drop(preview);
 
+    let step_source = image::RgbImage::from_fn(2048, 1536, |x, y| {
+        image::Rgb([(x % 256) as u8, (y % 256) as u8, ((x ^ y) % 256) as u8])
+    });
+    let step_store = previews::PreviewStore::new(dir.path().join("loupe-step"), u64::MAX)?;
+    let step_keys = (0..8_u8)
+        .map(|n| {
+            let key = previews::PreviewKey::new(&[n], 1, [n; 32]);
+            step_store.ensure(&key, previews::Level::Quarter, &|_| step_source.clone())?;
+            Ok(key)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let mut position = 0_usize;
+    sample(&mut rows, "loupe-step", "quarter-cache-decode-v1", || {
+        position = (position + 1) % step_keys.len();
+        let bytes = step_store
+            .get(&step_keys[position], previews::Level::Quarter)
+            .ok_or_else(|| anyhow::anyhow!("neighbor preview missing from cache"))?;
+        let decoded = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)?;
+        ensure!(decoded.width() == 512);
+        black_box(decoded);
+        Ok(())
+    })?;
+
     let (w, h) = (2048_u32, 1536_u32);
     let planes = (0..3)
         .map(|c| {
@@ -117,6 +176,20 @@ pub fn measure() -> Result<Vec<Value>> {
         "rgb-2048x1536-scale8-v1",
         || {
             let output = pipeline_cpu::render_scaled(&DevelopSettings::default(), &source, 8)?;
+            ensure!(output.dimensions() == (256, 192));
+            black_box(output);
+            Ok(())
+        },
+    )?;
+
+    let mut dragged = DevelopSettings::default();
+    dragged.tone.exposure = 0.7;
+    sample(
+        &mut rows,
+        "slider-frame",
+        "rgb-2048x1536-exposure-scale8-v1",
+        || {
+            let output = pipeline_cpu::render_scaled(&dragged, &source, 8)?;
             ensure!(output.dimensions() == (256, 192));
             black_box(output);
             Ok(())

@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-12-07T22-24-56.843524Z",
+  "tolerances": {
+    "median_ms": 0.15,
+    "p90_ms": 0.2,
+    "elapsed_ms": 0.15
+  },
+  "results": [
+    {
+      "backend": "cpu",
+      "bench": "index-search",
+      "fixture": "100k-fts-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 10.875625
+    },
+    {
+      "backend": "cpu",
+      "bench": "cold-start-grid",
+      "fixture": "reopen-100k-first-page-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 1.031625
+    },
+    {
+      "backend": "cpu",
+      "bench": "folder-open",
+      "fixture": "scan-500-jpg-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 254.65441700000002
+    },
+    {
+      "backend": "cpu",
+      "bench": "sidecar-roundtrip",
+      "fixture": "recipe-xmp-fsync-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 20.185417
+    },
+    {
+      "backend": "cpu",
+      "bench": "preview-pyramid",
+      "fixture": "45mp-gradient-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 5871.861542
+    },
+    {
+      "backend": "cpu",
+      "bench": "loupe-step",
+      "fixture": "quarter-cache-decode-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 0.6932079999999999
+    },
+    {
+      "backend": "cpu",
+      "bench": "pipeline-cpu-l3",
+      "fixture": "rgb-2048x1536-scale8-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 431.217292
+    },
+    {
+      "backend": "cpu",
+      "bench": "slider-frame",
+      "fixture": "rgb-2048x1536-exposure-scale8-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 593.751834
+    },
+    {
+      "backend": "cpu",
+      "bench": "export-web",
+      "fixture": "rgb-2048x1536-web-q85-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 1160.325917
+    },
+    {
+      "backend": "cpu",
+      "bench": "compositor-20-layer",
+      "fixture": "rgba8-1024x768-l0-v1",
+      "host": "Ruts-Mac-mini-Darwin-25-Apple-M4-threads4",
+      "metric": "median_ms",
+      "unit": "ms",
+      "value": 16.456333
+    }
+  ]
+}

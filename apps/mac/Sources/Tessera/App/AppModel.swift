@@ -736,6 +736,14 @@ final class AppModel {
         }
     }
 
+    @discardableResult
+    func openDroppedURLs(_ urls: [URL]) -> Bool {
+        guard !isLoading, urls.count == 1, let url = urls.first, url.isFileURL,
+              (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return false }
+        openFolder(url)
+        return true
+    }
+
     var mainWindow: NSWindow? {
         NSApp.keyWindow.flatMap { $0 is NSPanel ? nil : $0 } ?? NSApp.mainWindow
             ?? NSApp.windows.first { $0.isVisible && !($0 is NSPanel) }

@@ -17,6 +17,11 @@ covers schema, adapters, comparison and CLI exit behavior.
 | export-web | Same RGB pattern, one image, JPEG q85, sRGB/default color settings, long edge 2048, Screen sharpening, render scale 1, orientation on. Includes render, encode and publication; excludes fixture construction. Each iteration uses a fresh name. Checks CPU actually used and output nonempty. |
 | compositor-20-layer | 20 semi-transparent patterned RGBA8 layers, 1024×768, opacity .8, L0. CPU `Compositor::render_level`, composites cleared every iteration. Fixture/history creation excluded. Not the existing 100-layer 20 MP GPU document. |
 
+| cold-start-grid | Reopens the 100,000-row catalog from disk (`Index::open`) and fetches the first 200-row grid page. Stands in for the engine share of cold start to first grid; the app's own `grid_appeared` span comes from `app_timing.py --grid-only`. |
+| folder-open | 500 tiny JPEG files in a fresh folder, fresh catalog, `Index::scan` with no-op sidecar/metadata readers. Measures discovery plus indexing, not decode. |
+| loupe-step | Next-photo step when the neighbour is prefetched: `PreviewStore::get` of a cached 512×384 Quarter preview and JPEG decode, cycling through 8 keys. |
+| slider-frame | 2048×1536 scene-linear RGB, exposure +0.7 EV, `render_scaled(..., 8)`: one CPU-reference slider-drag frame at L3. GPU slider latency stays in the GPU suite (`develop-slider`). |
+
 Each CPU row is the median of five timed operations after one untimed warmup.
 The collector forces four Rayon threads and serial execution. Production code's
 other thread pools are not overridden. Correctness checks and result disposal
@@ -99,3 +104,14 @@ are standard-library Python tests. `TraceChecks.swift` exercises the real trace
 buffer without linking FFI, and `LoupeResourceChecks.swift` exercises the actual
 renderer resource initialization and retained reuse without creating an app window.
 The corresponding XCTest coverage runs with the full Swift test suite.
+
+## CI regression gating
+
+Pull requests touching `crates/**` or `tools/bench/**` run the `pr-regression` job in
+`.github/workflows/bench.yml`: it measures the PR base's crates with the PR's harness on the
+same hosted runner, then gates the PR head against that measurement (40% tolerance for
+shared-runner noise; the step summary shows the table). If the base cannot be measured, the
+job fails rather than treating missing data as a pass. The nightly job still gates against a
+committed per-host baseline. `bench-baseline-Ruts-Mac-mini-Darwin-25-Apple-M4-threads4-cpu.json`
+is the measured local baseline for all ten CPU rows. These are engine microbenchmarks, not
+end-to-end UI latency measurements.
