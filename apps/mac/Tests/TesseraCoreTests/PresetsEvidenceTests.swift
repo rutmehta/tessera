@@ -22,7 +22,12 @@ final class PresetsEvidenceTests: XCTestCase {
         let model = AppModel.shared
         let tools = DevelopTools.shared
         model.install(try EngineLibrary.scan(folder: folder, appSupport: scratch.appendingPathComponent("support")))
-        defer { model.loadStubItems(count: 0) }
+        // Leave no develop session or window behind: later suites (the close guard, the main-thread
+        // watchdog) assert on a quiet process.
+        defer {
+            model.leavePhotoEditForLibraryChange()
+            model.loadStubItems(count: 0)
+        }
         model.enterPhotoEdit()
         model.photoInspectorTab = .develop
 
