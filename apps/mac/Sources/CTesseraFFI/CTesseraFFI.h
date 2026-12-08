@@ -1154,6 +1154,11 @@ uint64_t uniffi_tessera_ffi_fn_clone_developsession(uint64_t handle, RustCallSta
 void uniffi_tessera_ffi_fn_free_developsession(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_TESSERA_FFI_FN_METHOD_DEVELOPSESSION_APPLY_PRESET_GROUP
+#define UNIFFI_FFIDEF_UNIFFI_TESSERA_FFI_FN_METHOD_DEVELOPSESSION_APPLY_PRESET_GROUP
+uint32_t uniffi_tessera_ffi_fn_method_developsession_apply_preset_group(uint64_t ptr, RustBuffer name, RustBuffer style_id, RustBuffer patch_json, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_TESSERA_FFI_FN_METHOD_DEVELOPSESSION_ATTACH_SURFACE
 #define UNIFFI_FFIDEF_UNIFFI_TESSERA_FFI_FN_METHOD_DEVELOPSESSION_ATTACH_SURFACE
 void uniffi_tessera_ffi_fn_method_developsession_attach_surface(uint64_t ptr, uint32_t iosurface_id, uint32_t width, uint32_t height, RustCallStatus *_Nonnull out_status
@@ -4368,6 +4373,12 @@ uint16_t uniffi_tessera_ffi_checksum_method_developlistener_render_failed(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_TESSERA_FFI_CHECKSUM_METHOD_DEVELOPLISTENER_SAVED
 #define UNIFFI_FFIDEF_UNIFFI_TESSERA_FFI_CHECKSUM_METHOD_DEVELOPLISTENER_SAVED
 uint16_t uniffi_tessera_ffi_checksum_method_developlistener_saved(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_TESSERA_FFI_CHECKSUM_METHOD_DEVELOPSESSION_APPLY_PRESET_GROUP
+#define UNIFFI_FFIDEF_UNIFFI_TESSERA_FFI_CHECKSUM_METHOD_DEVELOPSESSION_APPLY_PRESET_GROUP
+uint16_t uniffi_tessera_ffi_checksum_method_developsession_apply_preset_group(void
     
 );
 #endif

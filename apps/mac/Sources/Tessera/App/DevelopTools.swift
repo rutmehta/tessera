@@ -357,14 +357,30 @@ final class DevelopTools: LibraryObserver {
         }
     }
 
-    func applyPreset(_ p: DevelopPreset) {
+    func applyPreset(_ p: DevelopPreset) { applyLook(name: p.name, styleID: "user/\(p.name)", patch: p.settings) }
+
+    func applyBuiltIn(_ b: BuiltInPreset) { applyLook(name: b.name, styleID: b.id, patch: b.settings) }
+
+    /// Records the preset as one undo step in its own history group, so its Amount fader works.
+    private func applyLook(name: String, styleID: String, patch: [String: Any]) {
         guard let d = develop else { return }
         if cropActive { cancelCrop() }
-        d.applyPreset(p.settings, label: "Preset: \(p.name)")
-        model.developHistoryMove("Preset", label: p.name) { true }
+        model.developHistoryMove("Preset", label: name) {
+            _ = try d.applyPresetGroup(patch, name: "Preset: \(name)", styleID: styleID)
+            return true
+        }
         revision += 1
+        NotificationCenter.default.post(name: Self.valuesChanged, object: nil)
         refreshHistory()
     }
+
+    /// Whether `group` was applied from a preset (not recorded by the agent).
+    func isPresetGroup(_ group: HistoryGroupState) -> Bool {
+        group.steps.first.flatMap { id in historyItems.first { $0.id == id } }?.author.hasPrefix("preset:") ?? false
+    }
+
+    /// The newest preset on the photo, for the Amount fader under the preset list.
+    var latestPresetGroup: HistoryGroupState? { historyGroups.last(where: isPresetGroup) }
 
     func deletePreset(_ p: DevelopPreset) {
         let store = presetStore
