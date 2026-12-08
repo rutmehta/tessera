@@ -37,6 +37,7 @@ final class ValueSlider: NSControl, KeyOwningControl {
     private var dragStartX: CGFloat = 0
     private(set) var isDragging = false
     private var keyboardEditing = false
+    var hasOpenGesture: Bool { isDragging || keyboardEditing }
 
     override var isEnabled: Bool {
         didSet { alphaValue = isEnabled ? 1 : CGFloat(Theme.Opacity.disabled) }

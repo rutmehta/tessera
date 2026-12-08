@@ -429,11 +429,11 @@ struct ContentView: View {
                     .accessibilityIdentifier("document.toolbar.library")
             } else {
                 // The prototype's modes: titles only, the chosen one ink-filled.
-                SegmentedPicker(selection: Binding(get: { model.shellMode }, set: { model.selectShellMode($0) }),
+                SegmentedPicker(selection: Binding(get: { model.shellMode }, set: { model.dispatch(.mode($0)) }),
                                 segments: ShellMode.allCases.map { mode in
                     .init(value: mode, title: mode.title,
                           help: "\(mode.title) (⌘\(ShellMode.allCases.firstIndex(of: mode)! + 1))")
-                }, height: Theme.Height.sectionHeader, fill: false, prominent: true, accessibilityPrefix: "\(axMode).toolbar.workspace")
+                }, height: Theme.Height.sectionHeader, fill: false, prominent: true, accessibilityPrefix: AppControlID.workspacePrefix(axMode))
                 .shellProbe("modeControl")
                 .accessibilityLabel("Mode")
             }
@@ -456,12 +456,12 @@ struct ContentView: View {
         }
         .flatToolbarItem()
         ToolbarItem(id: "inspector", placement: .primaryAction) {
-            Toggle(isOn: Binding(get: { model.showInspector }, set: { _ in model.toggleInspectorPanel() })) {
+            Toggle(isOn: Binding(get: { model.showInspector }, set: { _ in model.dispatch(.toggleInspector) })) {
                 Label("Panel", systemImage: "sidebar.right")
             }
             .toggleStyle(ToolbarToggleStyle(iconOnly: true))
             .help(model.viewMode == .document ? "Show or hide the inspector (⌥⌘I)" : "Show or hide the panel (Tab)")
-            .accessibilityIdentifier(model.viewMode == .document ? "document.toolbar.inspector" : "\(axMode).toolbar.inspector")
+            .accessibilityIdentifier(model.viewMode == .document ? "document.toolbar.inspector" : AppControlID.inspector(axMode))
         }
         .flatToolbarItem()
         ToolbarItem(id: "export", placement: .primaryAction) {

@@ -126,7 +126,7 @@ final class KeyRouter {
         if event.keyCode == 48 {
             guard event.modifierFlags.intersection([.shift, .option, .control, .command]).isEmpty,
                   !Self.controlHasKeyboard(in: event.window) else { return false }
-            model.toggleInspectorPanel()
+            model.dispatch(.toggleInspector)
             return true
         }
         // UX-11: Deliver covers the Library canvas; Esc returns to Cull and no culling key acts on
@@ -177,12 +177,12 @@ final class KeyRouter {
 
         guard let ch = event.charactersIgnoringModifiers?.lowercased(), ch.count == 1 else { return false }
         switch ch {
-        case "x": model.perform(.reject)
-        case "u": model.perform(.undecided)
-        case "p": model.perform(.keep)
-        case "1", "2", "3": model.perform(.grade(UInt8(ch)!))
-        case "6", "7", "8", "9": model.perform(.mark(UInt8(ch)!))
-        case "b": model.perform(.toggleBasket)
+        case "x": model.dispatch(.cull(.reject))
+        case "u": model.dispatch(.cull(.undecided))
+        case "p": model.dispatch(.cull(.keep))
+        case "1", "2", "3": model.dispatch(.cull(.grade(UInt8(ch)!)))
+        case "6", "7", "8", "9": model.dispatch(.cull(.mark(UInt8(ch)!)))
+        case "b": model.dispatch(.cull(.toggleBasket))
         case "a": model.autoAdvance.toggle(); model.statusMessage = "Auto-advance \(model.autoAdvance ? "on" : "off")"
         case "k": model.keepBestRejectRest()
         case "y": model.assist.confirmAll()

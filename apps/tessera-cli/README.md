@@ -12,6 +12,13 @@ failure / failed CoreML audit, 2 clap usage error.
 
 Commands:
 
+- `commands`: list stable command IDs and JSON parameter schemas.
+- `command ID [--params JSON]`: invoke a listed command. Headless names match
+  the MCP tool names and return the MCP result envelope.
+- `--connect SOCKET commands|controls|command|mcp`: use the running app instead
+  of the headless catalog. See the [MCP guide](../../crates/tessera-mcp/README.md#control-the-running-macos-app)
+  for app launch, widget IDs, and screenshots. `--connect` and `--app-dir` are
+  mutually exclusive.
 - `index DIR`: incremental recursive scan, reporting changed count, catalog total,
   and elapsed milliseconds. Sidecar selection, captions, and keywords are loaded.
 - `index prune [--dry-run]`: count missing originals in the selected app directory's

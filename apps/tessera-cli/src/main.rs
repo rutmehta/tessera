@@ -19,6 +19,9 @@ mod understanding;
 struct Cli {
     #[arg(long, global = true)]
     app_dir: Option<PathBuf>,
+    /// Connect to an opted-in running Tessera app via its local socket.
+    #[arg(long, global = true, conflicts_with = "app_dir")]
+    connect: Option<PathBuf>,
     #[arg(long, global = true)]
     json: bool,
     #[command(subcommand)]
@@ -32,6 +35,17 @@ enum Command {
     Agent(agent_edit::Command),
     /// Serve engine tools through the tessera-mcp stdio executable.
     Mcp,
+    /// List stable command IDs and their typed JSON parameter schemas.
+    Commands,
+    /// List addressable controls in the running app (requires --connect).
+    Controls,
+    /// Run a discovered command with JSON object parameters.
+    #[command(name = "command")]
+    Invoke {
+        id: String,
+        #[arg(long, default_value = "{}")]
+        params: String,
+    },
     /// Record-once, play-many layered-document Actions (.tessera-action).
     #[command(subcommand)]
     Actions(actions::Command),
@@ -162,7 +176,60 @@ fn all() -> Query {
         ..Default::default()
     }
 }
+
+fn command_params(input: &str) -> Result<Value> {
+    let params: Value = serde_json::from_str(input).context("parse --params JSON")?;
+    anyhow::ensure!(params.is_object(), "--params must be a JSON object");
+    Ok(params)
+}
+
+fn run_mcp(option: &str, path: &std::path::Path) -> Result<Value> {
+    let executable = std::env::var_os("TESSERA_MCP_BIN")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::current_exe()
+                .ok()
+                .map(|p| p.with_file_name("tessera-mcp"))
+                .filter(|p| p.is_file())
+        })
+        .unwrap_or_else(|| PathBuf::from("tessera-mcp"));
+    let mut command = std::process::Command::new(executable);
+    command.arg(option).arg(path);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        Err(command.exec())
+            .context("exec tessera-mcp; install the tessera-mcp binary beside tessera or on PATH")
+    }
+    #[cfg(not(unix))]
+    {
+        let status = command.status().context("start tessera-mcp")?;
+        std::process::exit(status.code().unwrap_or(1));
+    }
+}
+
 fn run(cli: &Cli) -> Result<Value> {
+    if let Some(socket) = &cli.connect {
+        let connection = tessera_mcp::AppConnection::new(socket);
+        let (id, params) = match &cli.command {
+            Command::Mcp => return run_mcp("--connect", socket),
+            Command::Commands => ("commands", json!({})),
+            Command::Controls => ("controls", json!({})),
+            Command::Invoke { id, params } => (id.as_str(), command_params(params)?),
+            _ => {
+                anyhow::bail!("--connect is only supported by mcp, commands, controls and command")
+            }
+        };
+        return match connection.call(id, params)? {
+            tessera_mcp::AppReply::Ok(value) => Ok(value),
+            tessera_mcp::AppReply::Error { code, message } => anyhow::bail!("{code}: {message}"),
+        };
+    }
+    match &cli.command {
+        Command::Commands => return Ok(tessera_mcp::schema::commands()),
+        Command::Controls => anyhow::bail!("controls requires --connect <socket>"),
+        _ => {}
+    }
     let app = match &cli.app_dir {
         Some(path) => path.clone(),
         None => match std::env::var_os("TESSERA_APP_DIR").filter(|value| !value.is_empty()) {
@@ -173,30 +240,18 @@ fn run(cli: &Cli) -> Result<Value> {
             }
         },
     };
-    if matches!(cli.command, Command::Mcp) {
-        let executable = std::env::var_os("TESSERA_MCP_BIN")
-            .map(PathBuf::from)
-            .or_else(|| {
-                std::env::current_exe()
-                    .ok()
-                    .map(|p| p.with_file_name("tessera-mcp"))
-                    .filter(|p| p.is_file())
-            })
-            .unwrap_or_else(|| PathBuf::from("tessera-mcp"));
-        let mut command = std::process::Command::new(executable);
-        command.arg("--app-dir").arg(&app);
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            return Err(command.exec()).context(
-                "exec tessera-mcp; install the tessera-mcp binary beside tessera or on PATH",
-            );
+    match &cli.command {
+        Command::Mcp => return run_mcp("--app-dir", &app),
+        Command::Invoke { id, params } => {
+            let params = command_params(params)?;
+            let mut console = tessera_mcp::Console::open(&app)?;
+            let result = tessera_mcp::run_command(&mut console, id, params)?;
+            if result.is_error == Some(true) {
+                anyhow::bail!("{}", serde_json::to_string(&result)?);
+            }
+            return Ok(serde_json::to_value(result)?);
         }
-        #[cfg(not(unix))]
-        {
-            let status = command.status().context("start tessera-mcp")?;
-            std::process::exit(status.code().unwrap_or(1));
-        }
+        _ => {}
     }
     // Catalog import/inspection/fidelity never needs or mutates the local index.
     if let Command::Import(Import::Lrcat {
@@ -247,7 +302,9 @@ fn run(cli: &Cli) -> Result<Value> {
     match &cli.command {
         Command::Tether(_) => unreachable!("tether handled before opening index"),
         Command::Agent(command) => agent_edit::run(&app, &mut index, command),
-        Command::Mcp => unreachable!("MCP replaces this process before opening the catalog"),
+        Command::Mcp | Command::Commands | Command::Controls | Command::Invoke { .. } => {
+            unreachable!("registry commands are handled before opening the index")
+        }
         Command::Actions(_) => unreachable!("actions handled before opening index"),
         Command::Export(options) => export::run(&index, &app, options),
         Command::Ml(command) => match command {
