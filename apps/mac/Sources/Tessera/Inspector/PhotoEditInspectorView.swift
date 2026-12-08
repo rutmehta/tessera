@@ -122,11 +122,7 @@ private struct LooksSection: View {
         let group = tools.latestPresetGroup
         EditSection("Looks", readout: group?.name.replacingOccurrences(of: "Preset: ", with: ""),
                     identifier: "looks") {
-            Picker("Category", selection: $category) {
-                ForEach(BuiltInPreset.Category.allCases) { c in Text(c.title).tag(c) }
-            }
-            .pickerStyle(.segmented).labelsHidden()
-            .accessibilityIdentifier("develop.looks.category").accessibilityLabel("Look category")
+            LookCategoryChips(selection: $category)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.xs), count: 2),
                       spacing: Theme.Space.xs) {
                 ForEach(BuiltInPresets.presets(in: category)) { look in
@@ -142,6 +138,37 @@ private struct LooksSection: View {
             }
         }
         .disabled(model.developStatus != .ready)
+    }
+}
+
+/// The six categories as chips in two rows of three, so the row fits the inspector's width.
+private struct LookCategoryChips: View {
+    @Binding var selection: BuiltInPreset.Category
+
+    var body: some View {
+        let categories = BuiltInPreset.Category.allCases
+        VStack(spacing: Theme.Space.xxs) {
+            ForEach(0..<2, id: \.self) { row in
+                HStack(spacing: Theme.Space.xxs) {
+                    ForEach(Array(categories[(row * 3)..<(row * 3 + 3)]), id: \.self) { category in
+                        Button { selection = category } label: {
+                            Chip(text: category.title,
+                                 color: selection == category ? Theme.accent : Theme.textSecondary,
+                                 style: selection == category ? .filled : .neutral)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Show the \(category.title) looks")
+                        .accessibilityIdentifier("develop.looks.category.\(category.rawValue)")
+                        .accessibilityLabel("\(category.title) looks")
+                        .accessibilityAddTraits(selection == category ? .isSelected : [])
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Look category")
     }
 }
 
