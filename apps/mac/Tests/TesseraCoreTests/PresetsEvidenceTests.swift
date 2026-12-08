@@ -71,6 +71,15 @@ final class PresetsEvidenceTests: XCTestCase {
         let sliders = ShellHarness.actionables(host, in: host).compactMap { $0.view as? ValueSlider }
         XCTAssertTrue(sliders.contains { $0.maxValue == 200 && $0.isEnabled },
                       "the Amount fader is on screen and runs to 200 %")
+
+        // The close guard blocks a window close while a develop session is unresolved, and it reads
+        // the shared model: leaving an edit open here would fail the close-guard suite that runs next.
+        let quiet = Date().addingTimeInterval(60)
+        while Date() < quiet, model.develop != nil || model.developRecovery.hasUnresolvedSessions {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertNil(model.develop, "no develop session is left open")
+        XCTAssertFalse(model.developRecovery.hasUnresolvedSessions, "no unresolved recovery is left")
     }
 
     private func capture(_ window: NSWindow, path: URL, name: String) throws {
