@@ -110,8 +110,6 @@ final class LoupeController: LibraryObserver {
         engineShown = false
         view.attach(develop: nil)
         request?.cancel()
-        prefetch.forEach { $0.cancel() }
-        prefetch.removeAll()
 
         if let preview = model.loader.cached(item, tier: .preview) {
             view.present(image: preview, isFinal: true)
@@ -123,6 +121,8 @@ final class LoupeController: LibraryObserver {
                 self.view.present(image: image, isFinal: true)
             }
         }
+        prefetch.forEach { $0.cancel() }
+        prefetch.removeAll()
         if !model.isReviewEditing, let f = model.focusedPosition {
             for n in [f + 1, f - 1, f + 2] where n >= 0 && n < model.visibleCount {
                 if let r = model.loader.request(model.item(at: n), tier: .preview, priority: .low, completion: { _ in }) {

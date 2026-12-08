@@ -213,9 +213,10 @@ struct ContentView: View {
                 if model.viewMode == .loupe, model.source != .people, !model.assist.faces.isEmpty {
                     FaceStrip(model: model)
                 }
-                // UX-15 (item 21): the culling analysis has no bar; the Cull column's "Sorting the
-                // shoot while it loads" line carries its count and the Stop control.
                 UnderstandingProgressBar(understanding: model.collections.understanding)
+                if let analysis = model.assist.progress {
+                    AnalysisProgressStrip(progress: analysis) { model.assist.cancel() }
+                }
                 AgentProgressBar(agent: model.agent)
                 LightroomImportProgressBar(importer: model.lightroomImport)
                 ExportProgressBar(exporter: model.exporter)
@@ -255,6 +256,11 @@ struct ContentView: View {
         }
         .sheet(item: $model.layeredCopyRequest) { request in
             LayeredCopySheet(model: model, request: request)
+        }
+        .sheet(isPresented: Binding(get: { model.mountedSource.isPresented },
+                                    set: { model.mountedSource.isPresented = $0 }),
+               onDismiss: model.mountedSource.close) {
+            MountedSourceBrowserView(browser: model.mountedSource)
         }
         .sheet(isPresented: Binding(get: { model.documents.showNewDocument }, set: { model.documents.showNewDocument = $0 })) {
             NewDocumentSheet(workspace: model.documents)
@@ -683,17 +689,44 @@ struct WindowToolbarConfigurator: NSViewRepresentable {
     }
 }
 
+struct AnalysisProgressStrip: View {
+    let progress: (done: Int, total: Int, current: String, title: String)
+    let stop: () -> Void
+
+    var body: some View {
+        let measuring = progress.title.hasPrefix("Measuring")
+        let detail = measuring
+            ? [progress.title, progress.current].filter { !$0.isEmpty }.joined(separator: " · ")
+            : progress.current
+        ProgressStrip(title: measuring ? "Analyzing photos" : progress.title,
+                      done: progress.done, total: progress.total, detail: " analyzed", current: detail) {
+            Button("Stop", action: stop)
+                .buttonStyle(.theme(.bordered, height: Theme.Height.small))
+                .help("Pause measuring; it picks up where it left off the next time this folder opens")
+                .accessibilityIdentifier("library.assist.stop")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("analysis-progress")
+    }
+}
+
 struct EmptyStateView: View {
     let model: AppModel
+    @State private var dropTargeted = false
     var body: some View {
-        EmptyStateContent(symbol: "photo.on.rectangle.angled",
+        EmptyStateContent(symbol: dropTargeted ? "arrow.down.doc.fill" : "photo.on.rectangle.angled",
                           // OF-2 copy for an offline folder without previews.
-                          title: model.isLoading ? "Reading folder…" : (model.isCachedPreviewLibrary ? OfflineCopy.emptyTitle : "No images"),
+                          title: model.isLoading ? "Reading folder…"
+                            : (model.isCachedPreviewLibrary ? OfflineCopy.emptyTitle
+                               : (model.lastFolder == nil ? "Open a folder to begin" : "No images")),
                           message: model.isCachedPreviewLibrary ? model.offlineEmptyMessage
-                            : "Open a folder of JPEG or RAW files to start culling.") {
+                            : "Open a folder of JPEG or RAW files, or drag one here. Tessera sorts the shoot as it loads.") {
             Button("Open Folder…") { model.presentOpenPanel() }.accessibilityIdentifier("library.empty.openFolder")
                 .buttonStyle(.theme(.primary, height: Theme.Height.large))
                 .keyboardShortcut(.defaultAction)
+            Button("Browse Read-Only Folder…") { model.mountedSource.choose(from: model.mainWindow) }
+                .accessibilityIdentifier("library.empty.browseReadOnly")
+                .buttonStyle(.theme(.bordered, height: Theme.Height.large))
             if StubLibraryDiagnostics.isEnabled {
                 Button("Load 20,000 Stub Items") { model.loadStubItems(count: 20_000) }.accessibilityIdentifier("library.empty.loadStubs")
                     .buttonStyle(.theme(.bordered, height: Theme.Height.large))
@@ -702,6 +735,14 @@ struct EmptyStateView: View {
         .disabled(model.isLoading)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.canvas)
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.card)
+                .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                .padding(Theme.Space.l)
+                .opacity(dropTargeted ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+        .dropDestination(for: URL.self) { urls, _ in model.openDroppedURLs(urls) } isTargeted: { dropTargeted = $0 }
+        .accessibilityIdentifier("library.empty")
     }
 }
-

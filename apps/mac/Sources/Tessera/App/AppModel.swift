@@ -164,6 +164,7 @@ final class AppModel {
     }
     var toast: Toast?
     var showDefectSweep = false
+    let mountedSource = MountedSourceBrowser()
     /// File ▸ Import Lightroom Catalog… (sheet; the import itself runs non-modally).
     let lightroomImport = LightroomImportController()
     var showLightroomImport = false
@@ -734,6 +735,14 @@ final class AppModel {
         } else if panel.runModal() == .OK, let url = panel.url {
             openFolder(url)
         }
+    }
+
+    @discardableResult
+    func openDroppedURLs(_ urls: [URL]) -> Bool {
+        guard !isLoading, urls.count == 1, let url = urls.first, url.isFileURL,
+              (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return false }
+        openFolder(url)
+        return true
     }
 
     var mainWindow: NSWindow? {

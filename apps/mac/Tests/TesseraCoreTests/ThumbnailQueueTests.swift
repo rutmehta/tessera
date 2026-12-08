@@ -59,6 +59,24 @@ import CoreGraphics
         XCTAssertEqual(order, [0, 2, 1])
     }
 
+    func testSteppingIntoPrefetchedNeighborPromotesAndKeepsItsFlight() async {
+        let loader = ThumbnailLoader(thumbnailCostLimit: 1, previewCostLimit: 1, concurrency: 1)
+        var order: [Int] = []
+        let active = loader.request(item(0), tier: .preview) { _ in order.append(0) }
+        let old = loader.request(item(1), tier: .preview, priority: .low) { _ in order.append(1) }
+        let neighbor = loader.request(item(2), tier: .preview, priority: .low) { _ in XCTFail("Old subscriber was cancelled") }
+        let focused = loader.request(item(2), tier: .preview, priority: .veryHigh) { _ in order.append(2) }
+        neighbor?.cancel()
+        let next = loader.request(item(3), tier: .preview, priority: .low) { _ in order.append(3) }
+
+        XCTAssertTrue(old?.isCancelled == true)
+        XCTAssertFalse(focused?.isCancelled ?? true)
+        await active?.waitForCompletion()
+        await focused?.waitForCompletion()
+        await next?.waitForCompletion()
+        XCTAssertEqual(order, [0, 2, 3])
+    }
+
     func testMixedTiersShareViewportPendingBudget() async {
         let loader = ThumbnailLoader(thumbnailCostLimit: 1, previewCostLimit: 1, concurrency: 1)
         loader.setViewportCapacity(2, owner: UUID())

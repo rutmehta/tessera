@@ -33,3 +33,11 @@ Goal: noticeably faster than Lightroom Classic and Photoshop on the same hardwar
 - Continuous performance benchmarks on fixed hardware in CI with regression gates for the table above.
 - Golden-image and bit-exactness tests to prevent GPU/CPU divergence.
 - Telemetry (opt-in) of stage timings to drive optimization priorities.
+
+## Loupe neighbour prefetch (verified)
+
+`LoupeController.selectionDidChange` requests low-priority previews for positions +1, -1 and +2
+outside review editing. When stepping onto a neighbor, it attaches the focused request before
+releasing the old speculative requests so in-flight work can be reused. A queued neighbor inherits
+the focused priority, and speculative work is trimmed first if the queue fills. The `loupe-step`
+benchmark tracks the cached preview read and decode, not time to a presented loupe frame.
