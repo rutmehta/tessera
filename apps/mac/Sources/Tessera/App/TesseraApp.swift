@@ -54,6 +54,7 @@ struct TesseraApp: App {
 ///
 /// Launch arguments (used by the acceptance script and benchmarks):
 ///   --folder <path>   open this folder instead of the remembered one
+///   --read-only-folder <path>  browse photos without opening an editable library
 ///   --app-dir <path>  store the index, caches and user defaults (folder registry, panel state) here
 ///                     (overrides TESSERA_APP_DIR, which does the same)
 ///   --stub <count>    load <count> synthetic items (e.g. 20000)
@@ -153,7 +154,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
             return args[i + 1]
         }
-        if let n = value(after: "--stub").flatMap(Int.init) {
+        if let path = value(after: "--read-only-folder") {
+            let folder = URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
+            DispatchQueue.main.async {
+                model.mountedSource.open(folder)
+            }
+        } else if let n = value(after: "--stub").flatMap(Int.init) {
             model.loadStubItems(count: n)
         } else if let path = value(after: "--folder") {
             model.openFolder(URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true))

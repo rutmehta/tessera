@@ -26,6 +26,8 @@ struct AppCommands: Commands {
             Divider()
             Button("Open Folder…") { model.presentOpenPanel() }
                 .keyboardShortcut("o", modifiers: .command)
+            Button("Browse Read-Only Folder…") { model.mountedSource.choose(from: model.mainWindow) }
+                .disabled(model.mountedSource.isPresented)
             Menu("Open Recent") {
                 ForEach(model.recentFolders, id: \.self) { url in
                     Button(url.path) { model.openFolder(url) }

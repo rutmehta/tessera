@@ -164,6 +164,7 @@ final class AppModel {
     }
     var toast: Toast?
     var showDefectSweep = false
+    let mountedSource = MountedSourceBrowser()
     /// File ▸ Import Lightroom Catalog… (sheet; the import itself runs non-modally).
     let lightroomImport = LightroomImportController()
     var showLightroomImport = false
