@@ -204,6 +204,8 @@ def main():
     parser.add_argument("--host", default=host_id(), help="stable hardware/OS label; default auto-detected")
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--record-baseline", action="store_true")
+    parser.add_argument("--advisory", action="store_true",
+                        help="require a valid comparison but only warn on timing regressions")
     parser.add_argument("--input", type=Path, help="validate/compare saved results instead of measuring")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "bench-results")
     parser.add_argument("--worker", help=argparse.SUPPRESS)
@@ -211,6 +213,8 @@ def main():
     gate = os.environ.get("BENCH_GATE") == "1"
     if args.record_baseline and gate:
         raise ValueError("refusing --record-baseline with BENCH_GATE=1")
+    if args.record_baseline and args.advisory:
+        raise ValueError("refusing --record-baseline with --advisory")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.host):
         raise ValueError("unsafe host identifier")
     directory = args.output_dir / args.host
@@ -235,12 +239,18 @@ def main():
         status = 0
     elif baseline.exists():
         table, failed = compare(rows, json.loads(baseline.read_text()))
-        status = 1 if gate and failed else 0
+        status = 1 if gate and failed and not args.advisory else 0
+        if args.advisory and failed:
+            warning = ("Possible performance regression: one or more rows exceed the tolerance. "
+                       "Hosted macOS timings are advisory; confirm on a stable runner.")
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                print(f"::warning title=Benchmark regression signal::{warning}")
+            table = f"{warning}\n\n{table}"
     else:
         table = "| Bench | Fixture | Metric | ms |\n|---|---|---|---:|\n" + "\n".join(
             f"| {r['bench']} | {r['fixture']} | {r['metric']} | {r['value']:.3f} |" for r in rows)
         table += f"\n\nNO BASELINE: {baseline}. Record on this host and review it."
-        status = 2 if gate else 0
+        status = 2 if gate or args.advisory else 0
     print(table)
     output.with_suffix(".md").write_text(table + "\n")
     print(f"Results: {output}")

@@ -100,6 +100,7 @@ final class LibraryDevelopAccessibilityTests: XCTestCase {
         }
         let required: [String]
         switch scenario {
+        case "library.empty": required = ["library.empty.openFolder", "library.empty.browseReadOnly"]
         case "library.populated": required = ["library.toolbar.folder", "library.sidebar.row.src:all",
                                               "library.cull.triage.bursts", "library.cull.burst.keepPick", "library.cull.quick.keepPicks"]
         case "library.populatedGrid": required = ["library.cull.layout.1"]
