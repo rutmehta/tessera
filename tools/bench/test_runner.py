@@ -107,6 +107,41 @@ class AdapterTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
+    def test_advisory_warns_on_slowdowns_but_fails_on_measurement_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = [dict(bench=b, fixture=f, metric="median_ms", value=20.8,
+                         backend="cpu", unit="ms", host="test-host")
+                    for b, f in runner.CPU_FIXTURES.items()]
+            baseline = root / "baseline.json"
+            baseline.write_text(json.dumps(dict(schema_version=1, results=rows,
+                                                tolerances={"median_ms": .40})))
+            rows[0]["value"] = 44.8
+            source = root / "input.json"
+            source.write_text(json.dumps(rows))
+            summary = root / "summary.md"
+            command = [sys.executable, "-B", runner.__file__, "--advisory",
+                       "--host", "test-host", "--baseline", str(baseline),
+                       "--output-dir", str(root / "results")]
+
+            def run(*args):
+                return subprocess.run(command + list(args), capture_output=True, text=True,
+                                      env={**os.environ, "BENCH_GATE": "0", "GITHUB_ACTIONS": "true",
+                                           "GITHUB_STEP_SUMMARY": str(summary)})
+
+            result = run("--input", str(source))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("::warning title=Benchmark regression signal::", result.stdout)
+            self.assertIn("REGRESSION", summary.read_text())
+            self.assertTrue(list((root / "results" / "test-host").glob("*.json")))
+
+            source.write_text(json.dumps(rows[:-1]))
+            self.assertEqual(run("--input", str(source)).returncode, 2)
+            self.assertEqual(run("--worker", sys.executable).returncode, 2)
+            source.write_text(json.dumps(rows))
+            baseline.unlink()
+            self.assertEqual(run("--input", str(source)).returncode, 2)
+
     def test_subprocess_failures_and_timeouts_are_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "worker.log"

@@ -743,6 +743,7 @@ struct EmptyStateView: View {
                 .allowsHitTesting(false)
         }
         .dropDestination(for: URL.self) { urls, _ in model.openDroppedURLs(urls) } isTargeted: { dropTargeted = $0 }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.empty")
     }
 }

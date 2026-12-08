@@ -107,11 +107,12 @@ The corresponding XCTest coverage runs with the full Swift test suite.
 
 ## CI regression gating
 
-Pull requests touching `crates/**` or `tools/bench/**` run the `pr-regression` job in
-`.github/workflows/bench.yml`: it measures the PR base's crates with the PR's harness on the
-same hosted runner, then gates the PR head against that measurement (40% tolerance for
-shared-runner noise; the step summary shows the table). If the base cannot be measured, the
-job fails rather than treating missing data as a pass. The nightly job still gates against a
+Every pull request runs the `pr-regression` job in `.github/workflows/bench.yml`. It measures
+the PR base's crates with the PR's harness, then compares the PR checkout on the same hosted
+runner. Slowdowns above 40% are flagged in the step summary and as a workflow warning, but
+do not fail the check: hosted macOS timing can swing by more than 2× on unchanged code.
+Check the uploaded base and PR results and confirm suspected regressions on stable hardware.
+Build, collection, and validation errors still fail the check. The nightly job still gates against a
 committed per-host baseline. `bench-baseline-Ruts-Mac-mini-Darwin-25-Apple-M4-threads4-cpu.json`
 is the measured local baseline for all ten CPU rows. These are engine microbenchmarks, not
 end-to-end UI latency measurements.
