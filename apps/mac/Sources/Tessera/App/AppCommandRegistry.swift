@@ -321,7 +321,8 @@ final class AppCommandRegistry {
             let basicIDs = Dictionary(uniqueKeysWithValues: BasicKey.allCases.map { (AppControlID.basic($0), $0) })
             var visible: [String: [ValueSlider]] = [:]
             for slider in sliders(in: window) where !slider.isHiddenOrHasHiddenAncestor && !slider.visibleRect.isEmpty {
-                guard let id = slider.accessibilityIdentifier(), basicIDs[id] != nil else { continue }
+                let id = slider.accessibilityIdentifier()
+                guard basicIDs[id] != nil else { continue }
                 visible[id, default: []].append(slider)
             }
             for id in visible.keys.sorted() {
