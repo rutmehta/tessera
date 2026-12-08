@@ -184,7 +184,7 @@ struct AdjustmentSlider: NSViewRepresentable {
     func makeNSView(context: Context) -> ValueSlider {
         let s = ValueSlider(frame: .zero)
         s.title = key.title
-        s.setAccessibilityIdentifier(AppControlID.basic(key))
+        s.setAccessibilityIdentifier("develop.basic.\(key.rawValue)")
         s.setAccessibilityLabel(key.title)
         s.minValue = key.range.lowerBound
         s.maxValue = key.range.upperBound

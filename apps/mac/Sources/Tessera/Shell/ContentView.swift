@@ -461,7 +461,7 @@ struct ContentView: View {
             }
             .toggleStyle(ToolbarToggleStyle(iconOnly: true))
             .help(model.viewMode == .document ? "Show or hide the inspector (⌥⌘I)" : "Show or hide the panel (Tab)")
-            .accessibilityIdentifier(AppControlID.inspector(axMode))
+            .accessibilityIdentifier(model.viewMode == .document ? "document.toolbar.inspector" : AppControlID.inspector(axMode))
         }
         .flatToolbarItem()
         ToolbarItem(id: "export", placement: .primaryAction) {

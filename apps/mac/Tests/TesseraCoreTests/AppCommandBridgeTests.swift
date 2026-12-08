@@ -225,6 +225,9 @@ private enum SocketClient {
         // A refusal can arrive before the request is fully written, so a failed write is only
         // fatal if no reply follows.
         try? write(request, to: fd, deadline: deadline)
+        if request.last != 0x0A {
+            _ = shutdown(fd, SHUT_WR)
+        }
         return try read(from: fd, deadline: deadline)
     }
 
@@ -306,7 +309,7 @@ private enum SocketClient {
         let result = poll(&entry, 1, timeout)
         if result < 0 { return errno == EINTR }
         guard result > 0 else { return false }
-        return entry.revents & Int16(POLLIN | POLLOUT) != 0
+        return entry.revents & (events | Int16(POLLHUP)) != 0
     }
 }
 

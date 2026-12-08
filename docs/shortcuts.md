@@ -124,17 +124,17 @@ Keeping the guards here avoids documenting context-dependent keys as global shor
 | Library/Cull | Return | model.requestViewMode(loupe ? .grid : .loupe); return true |
 | Library/Cull | Enter | model.requestViewMode(loupe ? .grid : .loupe); return true |
 | Library/Cull | Escape | if loupe { model.requestViewMode(.grid); return true }; return false |
-| Library/Cull | X | model.perform(.reject) |
-| Library/Cull | U | model.perform(.undecided) |
-| Library/Cull | P | model.perform(.keep) |
-| Library/Cull | 1 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | 2 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | 3 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | 6 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | 7 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | 8 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | 9 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | B | model.perform(.toggleBasket) |
+| Library/Cull | X | model.dispatch(.cull(.reject)) |
+| Library/Cull | U | model.dispatch(.cull(.undecided)) |
+| Library/Cull | P | model.dispatch(.cull(.keep)) |
+| Library/Cull | 1 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | 2 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | 3 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | 6 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | 7 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | 8 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | 9 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | B | model.dispatch(.cull(.toggleBasket)) |
 | Library/Cull | A | model.autoAdvance.toggle(); model.statusMessage = "Auto-advance \(model.autoAdvance ? "on" : "off")" |
 | Library/Cull | K | model.keepBestRejectRest() |
 | Library/Cull | Y | model.assist.confirmAll() |
@@ -247,39 +247,39 @@ Keeping the guards here avoids documenting context-dependent keys as global shor
 | Library/Cull | ⇧Escape | if loupe { model.requestViewMode(.grid); return true }; return false |
 | Library/Cull | ⌥Escape | if loupe { model.requestViewMode(.grid); return true }; return false |
 | Library/Cull | ⌥⇧Escape | if loupe { model.requestViewMode(.grid); return true }; return false |
-| Library/Cull | ⇧X | model.perform(.reject) |
-| Library/Cull | ⌥X | model.perform(.reject) |
-| Library/Cull | ⌥⇧X | model.perform(.reject) |
-| Library/Cull | ⇧U | model.perform(.undecided) |
-| Library/Cull | ⌥U | model.perform(.undecided) |
-| Library/Cull | ⌥⇧U | model.perform(.undecided) |
-| Library/Cull | ⇧P | model.perform(.keep) |
-| Library/Cull | ⌥P | model.perform(.keep) |
-| Library/Cull | ⌥⇧P | model.perform(.keep) |
-| Library/Cull | ⇧1 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | ⌥1 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | ⌥⇧1 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | ⇧2 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | ⌥2 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | ⌥⇧2 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | ⇧3 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | ⌥3 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | ⌥⇧3 | model.perform(.grade(UInt8(ch)!)) |
-| Library/Cull | ⇧6 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⌥6 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⌥⇧6 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⇧7 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⌥7 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⌥⇧7 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⇧8 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⌥8 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⌥⇧8 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⇧9 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⌥9 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⌥⇧9 | model.perform(.mark(UInt8(ch)!)) |
-| Library/Cull | ⇧B | model.perform(.toggleBasket) |
-| Library/Cull | ⌥B | model.perform(.toggleBasket) |
-| Library/Cull | ⌥⇧B | model.perform(.toggleBasket) |
+| Library/Cull | ⇧X | model.dispatch(.cull(.reject)) |
+| Library/Cull | ⌥X | model.dispatch(.cull(.reject)) |
+| Library/Cull | ⌥⇧X | model.dispatch(.cull(.reject)) |
+| Library/Cull | ⇧U | model.dispatch(.cull(.undecided)) |
+| Library/Cull | ⌥U | model.dispatch(.cull(.undecided)) |
+| Library/Cull | ⌥⇧U | model.dispatch(.cull(.undecided)) |
+| Library/Cull | ⇧P | model.dispatch(.cull(.keep)) |
+| Library/Cull | ⌥P | model.dispatch(.cull(.keep)) |
+| Library/Cull | ⌥⇧P | model.dispatch(.cull(.keep)) |
+| Library/Cull | ⇧1 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | ⌥1 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | ⌥⇧1 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | ⇧2 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | ⌥2 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | ⌥⇧2 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | ⇧3 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | ⌥3 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | ⌥⇧3 | model.dispatch(.cull(.grade(UInt8(ch)!))) |
+| Library/Cull | ⇧6 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⌥6 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⌥⇧6 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⇧7 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⌥7 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⌥⇧7 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⇧8 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⌥8 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⌥⇧8 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⇧9 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⌥9 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⌥⇧9 | model.dispatch(.cull(.mark(UInt8(ch)!))) |
+| Library/Cull | ⇧B | model.dispatch(.cull(.toggleBasket)) |
+| Library/Cull | ⌥B | model.dispatch(.cull(.toggleBasket)) |
+| Library/Cull | ⌥⇧B | model.dispatch(.cull(.toggleBasket)) |
 | Library/Cull | ⇧A | model.autoAdvance.toggle(); model.statusMessage = "Auto-advance \(model.autoAdvance ? "on" : "off")" |
 | Library/Cull | ⌥A | model.autoAdvance.toggle(); model.statusMessage = "Auto-advance \(model.autoAdvance ? "on" : "off")" |
 | Library/Cull | ⌥⇧A | model.autoAdvance.toggle(); model.statusMessage = "Auto-advance \(model.autoAdvance ? "on" : "off")" |
@@ -585,7 +585,7 @@ final class KeyRouter {
         if event.keyCode == 48 {
             guard event.modifierFlags.intersection([.shift, .option, .control, .command]).isEmpty,
                   !Self.controlHasKeyboard(in: event.window) else { return false }
-            model.toggleInspectorPanel()
+            model.dispatch(.toggleInspector)
             return true
         }
         if model.deliverMode {
@@ -629,12 +629,12 @@ final class KeyRouter {
         }
         guard let ch = event.charactersIgnoringModifiers?.lowercased(), ch.count == 1 else { return false }
         switch ch {
-        case "x": model.perform(.reject)
-        case "u": model.perform(.undecided)
-        case "p": model.perform(.keep)
-        case "1", "2", "3": model.perform(.grade(UInt8(ch)!))
-        case "6", "7", "8", "9": model.perform(.mark(UInt8(ch)!))
-        case "b": model.perform(.toggleBasket)
+        case "x": model.dispatch(.cull(.reject))
+        case "u": model.dispatch(.cull(.undecided))
+        case "p": model.dispatch(.cull(.keep))
+        case "1", "2", "3": model.dispatch(.cull(.grade(UInt8(ch)!)))
+        case "6", "7", "8", "9": model.dispatch(.cull(.mark(UInt8(ch)!)))
+        case "b": model.dispatch(.cull(.toggleBasket))
         case "a": model.autoAdvance.toggle(); model.statusMessage = "Auto-advance \(model.autoAdvance ? "on" : "off")"
         case "k": model.keepBestRejectRest()
         case "y": model.assist.confirmAll()
