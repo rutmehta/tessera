@@ -241,7 +241,7 @@ final class AppCommandRegistry {
     private var readyWindow: NSWindow? {
         guard let window = model.mainWindow, window.isVisible, !window.isMiniaturized,
               window.attachedSheet == nil, NSApp.modalWindow == nil, !model.isLoading,
-              model.viewMode != .document else { return nil }
+              !model.mountedSource.isPresented, model.viewMode != .document else { return nil }
         return window
     }
 
@@ -251,7 +251,9 @@ final class AppCommandRegistry {
         case .mode(.edit): available = model.canEnterPhotoEdit || model.isPhotoEditing
         case .mode, .libraryView, .toggleInspector: available = true
         case .navigate: available = !model.deliverMode && !model.isReviewing && model.source != .people
-        case .cull: available = model.isLibraryWorkspace && !model.deliverMode && model.source != .people && model.focusedItem != nil
+        case .cull:
+            available = model.isLibraryWorkspace && !model.deliverMode && model.source != .people
+                && !model.isCachedPreviewLibrary && model.focusedItem != nil
         case .adjustment: available = canAdjust
         case .undo, .redo:
             available = !model.isReviewing && model.source != .people && !model.showingBefore
