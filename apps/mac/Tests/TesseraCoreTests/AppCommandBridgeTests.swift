@@ -241,7 +241,7 @@ private enum SocketClient {
         }
         let result: Int32 = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { socketAddress in
-                connect(fd, socketAddress, socklen_t(MemoryLayout<sockaddr_un>.size))
+                Darwin.connect(fd, socketAddress, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
         guard result == 0 else {
