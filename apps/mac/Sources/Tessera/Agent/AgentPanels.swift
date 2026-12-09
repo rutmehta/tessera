@@ -6,7 +6,7 @@ import TesseraFFI
 // MARK: - History ▸ Agent base edit
 
 /// The History panel's agent groups (docs/10 §2 "fine-tune surface"): one Amount slider that
-/// fades the whole group (0–100 %), per-step toggles with each step's rationale, and a
+/// fades the whole group (0–200 %), per-step toggles with each step's rationale, and a
 /// "Redo with instruction…" field. Manual edits made after the group are kept.
 struct AgentGroupSection: View {
     let model: AppModel
@@ -19,7 +19,8 @@ struct AgentGroupSection: View {
         let target = redoTarget
         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             HStack(spacing: Theme.Space.xs) {
-                Chip(text: "AI", color: Theme.accent, style: .outlined, height: Theme.Height.chip)
+                let preset = tools.isPresetGroup(group)
+                Chip(text: preset ? "Preset" : "AI", color: Theme.accent, style: .outlined, height: Theme.Height.chip)
                 Text(group.name).font(Theme.Fonts.captionMedium).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 Spacer()
                 Text(AgentFade.percent(group.amount)).font(Theme.Fonts.captionNumeric).foregroundStyle(Theme.textSecondary)
@@ -34,7 +35,9 @@ struct AgentGroupSection: View {
                     AgentStepRow(item: item, tools: tools)
                 }
             }
-            if redoOpen {
+            if tools.isPresetGroup(group) {
+                EmptyView()
+            } else if redoOpen {
                 HStack(spacing: Theme.Space.xs) {
                     TextField("e.g. “warmer, keep the sky”", text: $instruction)
                         .textFieldStyle(.roundedBorder)
@@ -109,7 +112,7 @@ private struct AgentStepRow: View {
 
 /// The group's Amount slider (a `ValueSlider`, like every develop control): previews while
 /// dragging, records one step on release.
-private struct AmountSlider: NSViewRepresentable {
+struct AmountSlider: NSViewRepresentable {
     let group: HistoryGroupState
     let tools: DevelopTools
 
@@ -122,7 +125,7 @@ private struct AmountSlider: NSViewRepresentable {
         s.setAccessibilityLabel("Agent group amount")
         s.setAccessibilityIdentifier("agent-group-amount")
         s.minValue = 0
-        s.maxValue = 100
+        s.maxValue = AgentFade.maxAmount * 100
         s.defaultValue = 100
         s.valueFormat = "%.0f %%"
         s.step = 1

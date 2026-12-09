@@ -637,6 +637,7 @@ struct PresetsPanel: View {
     var body: some View {
         let ready = model.developStatus == .ready
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            SubHeader("My Presets")
             if tools.presets.isEmpty {
                 Hint("No presets yet. Save the current look (all or some panels) to reuse it on other photos.")
             }

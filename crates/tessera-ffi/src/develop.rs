@@ -237,14 +237,14 @@ pub struct HistoryItem {
 pub struct HistoryGroupState {
     pub group_id: u32,
     pub name: String,
-    /// Current amount in [0, 1] (the latest amount step, 1 without one).
+    /// Current amount in [0, 2] (the latest amount step, 1 without one).
     pub amount: f64,
     /// The group's steps (history entry ids), oldest first.
     pub steps: Vec<u64>,
     /// `DevelopSettings` JSON with the group at 0 % and at 100 %, everything
     /// else (other steps, toggles, other groups' amounts) as it is now. A host
-    /// previews an amount `a` as `without + a · (with − without)` on numbers
-    /// (rounded for integers) and `with` for other values once `a ≥ 0.5`;
+    /// previews an amount `a` (0...2) as `without + a · (with − without)` on
+    /// numbers (rounded for integers) and `with` for other values once `a ≥ 0.5`;
     /// `commit_group_amount` records exactly that.
     pub without_json: String,
     pub with_json: String,
@@ -3179,14 +3179,14 @@ impl DevelopSession {
         Ok(history_groups(&self.shared.lock()?.recipe)?)
     }
 
-    /// Records the amount (0...1) of history group `group_id` as one undoable
+    /// Records the amount (0...2) of history group `group_id` as one undoable
     /// step: the state is the history replayed with that group blended in at
     /// `amount` (numbers interpolate between the group off and on; other
     /// values switch at 50 %), later steps and toggles kept. Uncommitted live
     /// changes (an amount preview) are replaced by the recorded state.
     pub fn commit_group_amount(&self, group_id: u32, amount: f64) -> Result<bool> {
-        if !(0.0..=1.0).contains(&amount) {
-            return Err(failure("amount must be in [0, 1]"));
+        if !(0.0..=MAX_GROUP_AMOUNT).contains(&amount) {
+            return Err(failure("amount must be in [0, 2]"));
         }
         let changed = {
             let mut st = self.shared.edit_lock()?;
@@ -3199,6 +3199,49 @@ impl DevelopSession {
             changed
         };
         Ok(changed)
+    }
+
+    /// Applies a preset (an RFC 7386 patch of the settings) as one undo step in
+    /// a new history group named `name`, so its Amount slider (0...200 %)
+    /// works like the agent group's. Pending slider edits commit first.
+    /// Returns the group id.
+    pub fn apply_preset_group(
+        &self,
+        name: String,
+        style_id: String,
+        patch_json: String,
+    ) -> Result<u32> {
+        let patch: Value = serde_json::from_str(&patch_json).map_err(failure)?;
+        let mut st = self.shared.edit_lock()?;
+        self.shared.commit_pending(&mut st, "Edit")?;
+        let mut value = serde_json::to_value(&st.recipe.settings).map_err(failure)?;
+        merge_patch(&mut value, &patch);
+        let target: DevelopSettings = serde_json::from_value(value).map_err(failure)?;
+        let group = st.recipe.history.add_group(name.clone());
+        let meta = EditMeta {
+            label: name,
+            author: Author::Preset {
+                style: engine_api::id::StyleId::new(style_id),
+            },
+            timestamp_ms: now_ms(),
+            group: Some(group),
+            rationale: None,
+        };
+        if st.recipe.edit(meta.clone(), |s| *s = target)?.is_none() {
+            let history = &mut st.recipe.history;
+            let id = HistoryEntryId(history.entries.len() as u64 + 1);
+            history.entries.push(HistoryEntry {
+                id,
+                parent: history.head,
+                meta,
+                changes: vec![],
+            });
+            history.head = Some(id);
+        }
+        st.live = st.recipe.settings.clone();
+        self.shared.render(&mut st, false);
+        self.shared.schedule_save();
+        Ok(group.0)
     }
 
     /// Renders a 1:1 (level 0) crop of the live settings centred on
@@ -3617,13 +3660,18 @@ pub(crate) fn disabled_steps(lineage: &[&HistoryEntry]) -> std::collections::BTr
 
 const AMOUNT_MARKER: &str = "tessera:group-amount";
 
+/// Largest group amount: 200 %, past the group on (numbers extrapolate).
+pub(crate) const MAX_GROUP_AMOUNT: f64 = 2.0;
+
 /// `(group, amount)` of a group-amount step.
 pub(crate) fn amount_of(e: &HistoryEntry) -> Option<(u32, f64)> {
     let rest = e.meta.rationale.as_deref()?.strip_prefix(AMOUNT_MARKER)?;
     let mut parts = rest.trim_start_matches(':').split(':');
     let group = parts.next()?.parse().ok()?;
     let amount: f64 = parts.next()?.parse().ok()?;
-    (0.0..=1.0).contains(&amount).then_some((group, amount))
+    (0.0..=MAX_GROUP_AMOUNT)
+        .contains(&amount)
+        .then_some((group, amount))
 }
 
 /// Replays `lineage` from `base`, skipping toggle entries, group-amount
@@ -3642,7 +3690,7 @@ pub(crate) fn replay_state(
         }
     }
     amounts.extend(overrides.iter().map(|(g, a)| (*g, *a)));
-    let faded: Vec<(u32, f64)> = amounts.into_iter().filter(|(_, a)| *a < 1.0).collect();
+    let faded: Vec<(u32, f64)> = amounts.into_iter().filter(|(_, a)| *a != 1.0).collect();
     let replay = |include: Option<u32>| -> engine_api::EngineResult<Value> {
         let mut value = serde_json::to_value(base)?;
         for e in lineage {
@@ -3680,7 +3728,11 @@ fn blend_into(out: &mut Value, without: &Value, with: &Value, amount: f64) {
                 return;
             };
             let current = out.as_f64().unwrap_or(x);
-            let next = current + amount * (y - x);
+            let mut next = current + amount * (y - x);
+            if x >= 0.0 && y >= 0.0 {
+                // Past 100 % an amount, a seed or a count never goes negative.
+                next = next.max(0.0);
+            }
             *out = if a.is_f64() || b.is_f64() {
                 serde_json::Number::from_f64(next).map_or(Value::Null, Value::Number)
             } else {
@@ -5797,6 +5849,46 @@ mod tests {
 
     /// docs/10 §2: the agent group fades as a whole; later manual edits and
     /// step toggles survive; the amount itself is an ordinary undo step.
+    #[test]
+    fn group_amount_extrapolates_to_200_percent_and_stays_non_negative() {
+        let mut recipe = Recipe::new(ImageId(7));
+        let group = recipe.history.add_group("Preset: Test");
+        let meta = EditMeta {
+            group: Some(group),
+            ..EditMeta::user("Preset: Test", 1)
+        };
+        recipe
+            .edit(meta, |s| {
+                s.tone.exposure = 0.5;
+                s.effects.grain.amount = 20.0;
+            })
+            .unwrap();
+        assert!(record_group_amount(&mut recipe, group.0, 2.0, 2).unwrap());
+        assert_eq!(recipe.settings.tone.exposure, 1.0);
+        assert_eq!(recipe.settings.effects.grain.amount, 40.0);
+        assert_eq!(history_groups(&recipe).unwrap()[0].amount, 2.0);
+        assert!(record_group_amount(&mut recipe, group.0, 0.0, 3).unwrap());
+        assert_eq!(recipe.settings.tone.exposure, 0.0);
+        assert!(record_group_amount(&mut recipe, group.0, 1.0, 4).unwrap());
+        assert_eq!(recipe.settings.tone.exposure, 0.5);
+    }
+
+    #[test]
+    fn amount_marker_reads_200_percent() {
+        assert_eq!(
+            amount_of(&HistoryEntry {
+                id: HistoryEntryId(1),
+                parent: None,
+                meta: EditMeta {
+                    rationale: Some("tessera:group-amount:1:2".into()),
+                    ..Default::default()
+                },
+                changes: vec![],
+            }),
+            Some((1, 2.0))
+        );
+    }
+
     #[test]
     fn group_amount_blends_the_agent_group_and_keeps_later_edits() {
         let mut recipe = Recipe::new(ImageId(7));

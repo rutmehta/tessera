@@ -2451,6 +2451,14 @@ public func FfiConverterTypeDevelopListener_lower(_ value: DevelopListener) -> U
 public protocol DevelopSessionProtocol: AnyObject, Sendable {
     
     /**
+     * Applies a preset (an RFC 7386 patch of the settings) as one undo step in
+     * a new history group named `name`, so its Amount slider (0...200 %)
+     * works like the agent group's. Pending slider edits commit first.
+     * Returns the group id.
+     */
+    func applyPresetGroup(name: String, styleId: String, patchJson: String) throws  -> UInt32
+    
+    /**
      * Adds an RGBA8 (SDR) or `'RGhA'` RGBA16F (EDR) IOSurface (see
      * `surface.rs`) to the frame ring; call two or three times with
      * surfaces of one `plan_surface` size and one format so the host never
@@ -2480,7 +2488,7 @@ public protocol DevelopSessionProtocol: AnyObject, Sendable {
     func commit(label: String) throws  -> Bool
     
     /**
-     * Records the amount (0...1) of history group `group_id` as one undoable
+     * Records the amount (0...2) of history group `group_id` as one undoable
      * step: the state is the history replayed with that group blended in at
      * `amount` (numbers interpolate between the group off and on; other
      * values switch at 50 %), later steps and toggles kept. Uncommitted live
@@ -2838,6 +2846,24 @@ open class DevelopSession: DevelopSessionProtocol, @unchecked Sendable {
 
     
     /**
+     * Applies a preset (an RFC 7386 patch of the settings) as one undo step in
+     * a new history group named `name`, so its Amount slider (0...200 %)
+     * works like the agent group's. Pending slider edits commit first.
+     * Returns the group id.
+     */
+open func applyPresetGroup(name: String, styleId: String, patchJson: String)throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeBridgeError_lift) {
+        uniffiCallStatus in
+    uniffi_tessera_ffi_fn_method_developsession_apply_preset_group(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),
+        FfiConverterString.lower(styleId),
+        FfiConverterString.lower(patchJson),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * Adds an RGBA8 (SDR) or `'RGhA'` RGBA16F (EDR) IOSurface (see
      * `surface.rs`) to the frame ring; call two or three times with
      * surfaces of one `plan_surface` size and one format so the host never
@@ -2898,7 +2924,7 @@ open func commit(label: String)throws  -> Bool  {
 }
     
     /**
-     * Records the amount (0...1) of history group `group_id` as one undoable
+     * Records the amount (0...2) of history group `group_id` as one undoable
      * step: the state is the history replayed with that group blended in at
      * `amount` (numbers interpolate between the group off and on; other
      * values switch at 50 %), later steps and toggles kept. Uncommitted live
@@ -18176,7 +18202,7 @@ public struct HistoryGroupState: Equatable, Hashable {
     public var groupId: UInt32
     public var name: String
     /**
-     * Current amount in [0, 1] (the latest amount step, 1 without one).
+     * Current amount in [0, 2] (the latest amount step, 1 without one).
      */
     public var amount: Double
     /**
@@ -18186,8 +18212,8 @@ public struct HistoryGroupState: Equatable, Hashable {
     /**
      * `DevelopSettings` JSON with the group at 0 % and at 100 %, everything
      * else (other steps, toggles, other groups' amounts) as it is now. A host
-     * previews an amount `a` as `without + a · (with − without)` on numbers
-     * (rounded for integers) and `with` for other values once `a ≥ 0.5`;
+     * previews an amount `a` (0...2) as `without + a · (with − without)` on
+     * numbers (rounded for integers) and `with` for other values once `a ≥ 0.5`;
      * `commit_group_amount` records exactly that.
      */
     public var withoutJson: String
@@ -18197,7 +18223,7 @@ public struct HistoryGroupState: Equatable, Hashable {
     // declare one manually.
     public init(groupId: UInt32, name: String, 
         /**
-         * Current amount in [0, 1] (the latest amount step, 1 without one).
+         * Current amount in [0, 2] (the latest amount step, 1 without one).
          */amount: Double, 
         /**
          * The group's steps (history entry ids), oldest first.
@@ -18205,8 +18231,8 @@ public struct HistoryGroupState: Equatable, Hashable {
         /**
          * `DevelopSettings` JSON with the group at 0 % and at 100 %, everything
          * else (other steps, toggles, other groups' amounts) as it is now. A host
-         * previews an amount `a` as `without + a · (with − without)` on numbers
-         * (rounded for integers) and `with` for other values once `a ≥ 0.5`;
+         * previews an amount `a` (0...2) as `without + a · (with − without)` on
+         * numbers (rounded for integers) and `with` for other values once `a ≥ 0.5`;
          * `commit_group_amount` records exactly that.
          */withoutJson: String, withJson: String) {
         self.groupId = groupId
@@ -38410,6 +38436,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_tessera_ffi_checksum_method_developlistener_saved() != 29010) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_tessera_ffi_checksum_method_developsession_apply_preset_group() != 64760) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_tessera_ffi_checksum_method_developsession_attach_surface() != 35112) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -38422,7 +38451,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_tessera_ffi_checksum_method_developsession_commit() != 58908) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_tessera_ffi_checksum_method_developsession_commit_group_amount() != 57151) {
+    if (uniffi_tessera_ffi_checksum_method_developsession_commit_group_amount() != 239) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_tessera_ffi_checksum_method_developsession_configure_cfa_denoise() != 26853) {

@@ -696,7 +696,20 @@ public final class DevelopController {
     @discardableResult
     public func commitGroupAmount(_ groupID: UInt32, _ amount: Double) throws -> Bool {
         try requireMutation()
-        return try historyMove { try session.commitGroupAmount(groupId: groupID, amount: min(max(amount, 0), 1)) }
+        return try historyMove { try session.commitGroupAmount(groupId: groupID, amount: min(max(amount, 0), AgentFade.maxAmount)) }
+    }
+
+    /// Applies a partial recipe (a preset) as one undo step in a new history group, so its Amount
+    /// fader (0–200 %) works like the agent group's. Returns the group id.
+    @discardableResult
+    public func applyPresetGroup(_ patch: [String: Any], name: String, styleID: String) throws -> UInt32 {
+        try requireMutation()
+        flushPending()
+        let id = try session.applyPresetGroup(name: name, styleId: styleID,
+                                              patchJson: Self.encode(patch) ?? "{}")
+        noteSaveScheduled()
+        try reloadSettings()
+        return id
     }
 
     /// Applies a partial recipe (preset) as one undo step labelled `label`.

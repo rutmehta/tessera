@@ -1,6 +1,6 @@
 import Foundation
 
-/// The "Agent base edit" amount slider (docs/10 §2 "fine-tune surface"): previews an amount of
+/// The history group Amount slider (0–200 %; the agent's "Agent base edit" and any applied preset; docs/10 §2 "fine-tune surface"): previews an amount of
 /// one history group as a JSON merge patch against the live settings.
 ///
 /// The engine (`DevelopSession.historyGroups`) supplies the settings with the group at 0 % and at
@@ -10,14 +10,18 @@ import Foundation
 /// `DevelopSession.commitGroupAmount`, which records the final amount on mouse-up, so the drag
 /// preview and the recorded step agree.
 public enum AgentFade {
+    /// The Amount slider runs 0–200 %: past 1 numbers extrapolate beyond the group on.
+    public static let maxAmount = 2.0
+
     /// The settings value at `amount` between `without` (0) and `with` (1).
     public static func blend(without: Any?, with: Any?, amount: Double) -> Any? {
-        let a = min(max(amount, 0), 1)
+        let a = min(max(amount, 0), maxAmount)
         switch (without, with) {
         case let (x as NSNumber, y as NSNumber) where !isBool(x) && !isBool(y):
             if a == 0 { return x }
             if a == 1 { return y }
-            let value = x.doubleValue + a * (y.doubleValue - x.doubleValue)
+            var value = x.doubleValue + a * (y.doubleValue - x.doubleValue)
+            if x.doubleValue >= 0, y.doubleValue >= 0 { value = max(value, 0) }
             return isFloat(x) || isFloat(y) ? NSNumber(value: value) : NSNumber(value: Int64(value.rounded()))
         case let (x as [String: Any], y as [String: Any]):
             var out: [String: Any] = [:]
@@ -63,7 +67,7 @@ public enum AgentFade {
     }
 
     /// "Agent base edit 60 %" style readout.
-    public static func percent(_ amount: Double) -> String { "\(Int((min(max(amount, 0), 1) * 100).rounded())) %" }
+    public static func percent(_ amount: Double) -> String { "\(Int((min(max(amount, 0), maxAmount) * 100).rounded())) %" }
 
     static func object(_ json: String) -> [String: Any]? {
         (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
