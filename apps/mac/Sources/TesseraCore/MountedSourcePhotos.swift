@@ -2,6 +2,7 @@ import CoreGraphics
 import Darwin
 import Foundation
 import ImageIO
+import UniformTypeIdentifiers
 
 public struct MountedSourcePhotos: Sendable {
     public let folders: [String]
@@ -21,7 +22,7 @@ public struct MountedSourcePhotos: Sendable {
 
         public func preview(maxPixelSize: Int) -> CGImage? {
             guard let descriptor = try? file.open() else { return nil }
-            return preview(descriptor, maxPixelSize: maxPixelSize, embeddedOnly: false)
+            return preview(descriptor, maxPixelSize: maxPixelSize)
         }
 
         func readPreview<T>(maxPixelSize: Int, _ body: (String, () -> CGImage?) -> T) throws -> T {
@@ -29,10 +30,10 @@ public struct MountedSourcePhotos: Sendable {
             let status = descriptor.status
             guard status.st_size > 0, status.st_size <= 256 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
             let revision = "\(status.st_dev):\(status.st_ino):\(status.st_size):\(status.st_mtimespec.tv_sec):\(status.st_mtimespec.tv_nsec):\(status.st_ctimespec.tv_sec):\(status.st_ctimespec.tv_nsec)"
-            return body(revision) { preview(descriptor, maxPixelSize: maxPixelSize, embeddedOnly: kind == .raw) }
+            return body(revision) { preview(descriptor, maxPixelSize: maxPixelSize) }
         }
 
-        private func preview(_ descriptor: SourceDescriptor, maxPixelSize: Int, embeddedOnly: Bool) -> CGImage? {
+        private func preview(_ descriptor: SourceDescriptor, maxPixelSize: Int) -> CGImage? {
             let context = Unmanaged.passRetained(descriptor)
             var callbacks = CGDataProviderDirectCallbacks(
                 version: 0, getBytePointer: nil, releaseBytePointer: nil,
@@ -49,16 +50,20 @@ public struct MountedSourcePhotos: Sendable {
                 context.release()
                 return nil
             }
-            guard let source = CGImageSourceCreateWithDataProvider(
-                provider, [kCGImageSourceShouldCache: false] as CFDictionary
-            ) else { return nil }
-            var options: [CFString: Any] = [
+            var sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+            if kind == .raw, let hint = UTType(filenameExtension: (name as NSString).pathExtension),
+               hint.conforms(to: .rawImage) {
+                sourceOptions[kCGImageSourceTypeIdentifierHint] = hint.identifier
+            }
+            guard let source = CGImageSourceCreateWithDataProvider(provider, sourceOptions as CFDictionary) else {
+                return nil
+            }
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
                 kCGImageSourceShouldCacheImmediately: true,
-            ]
-            if !embeddedOnly { options[kCGImageSourceCreateThumbnailFromImageIfAbsent] = true }
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            ] as CFDictionary)
         }
     }
 

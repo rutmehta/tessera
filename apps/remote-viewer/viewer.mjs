@@ -143,7 +143,7 @@ $('lock').addEventListener('click', () => {
   shootsNav.replaceChildren()
   $('shoot-title').textContent = 'Shoots'
   $('shoot-meta').textContent = ''
-  toggle.firstChild.textContent = 'Choose a shoot '
+  $('shoot-label').textContent = 'Choose a shoot'
   note()
   state()
   workspace.hidden = true
@@ -163,7 +163,7 @@ function choose(id) {
   shoot = id
   const label = shoots.find(item => item.id === id).name
   paintShoots()
-  toggle.firstChild.textContent = `${label} `
+  $('shoot-label').textContent = label
   toggle.setAttribute('aria-expanded', 'false')
   $('shoot-title').textContent = label
   $('shoot-title').focus({ preventScroll: true })
@@ -297,8 +297,8 @@ function paintGrid(work) {
     button.addEventListener('click', () => {
       locationBefore = gallery.scrollTop
       openedPage = page.offset
-      loupe.showModal()
       loadPhoto(index)
+      loupe.showModal()
     })
     row.append(button)
     rows.append(row)

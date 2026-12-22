@@ -161,7 +161,7 @@ test('remote mode needs both proxy identity and a viewer passcode, even without 
   }
 })
 
-test('native cache validates the opened source and keeps RAW decoding preview-only', async t => {
+test('native cache validates the opened source and returns only JPEG derivatives from RAW', async t => {
   const root = await fixture(t)
   await copyFile(jpeg, join(root, 'Test.jpg'))
   await copyFile(new URL('../../crates/raw-decode/tests/fixtures/linear-gradient.dng', import.meta.url), join(root, 'Tiny.dng'))
@@ -182,5 +182,6 @@ test('native cache validates the opened source and keeps RAW decoding preview-on
   await writeFile(join(root, 'Test.jpg'), 'overwritten on the Mac')
   assert.equal((await ask(preview)).error, 'no_preview')
   const raw = await ask({ ...preview, index: 1 })
-  assert.ok(raw.jpeg || raw.error === 'no_preview')
+  if (raw.jpeg) assert.equal(Buffer.from(raw.jpeg, 'base64').readUInt16BE(), 0xffd8)
+  else assert.equal(raw.error, 'no_preview')
 })
