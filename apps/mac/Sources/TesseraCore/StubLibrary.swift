@@ -23,18 +23,12 @@ public final class StubLibrary: Sendable {
     public let subfolders: [URL]
     public let scanDuration: TimeInterval
 
-    public static let rawExtensions: Set<String> = [
-        "3fr", "ari", "arw", "cr2", "cr3", "crw", "dcr", "dng", "erf", "fff", "iiq", "k25", "kdc",
-        "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "raw", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
-    ]
-    public static let jpegExtensions: Set<String> = ["jpg", "jpeg", "jpe"]
-    public static let otherExtensions: [String: PhotoKind] = ["png": .png, "heic": .heif, "heif": .heif, "hif": .heif, "tif": .tiff, "tiff": .tiff]
+    public static let rawExtensions = PhotoKind.rawExtensions
+    public static let jpegExtensions = PhotoKind.jpegExtensions
+    public static let otherExtensions = PhotoKind.otherExtensions
 
     public static func kind(forExtension ext: String) -> PhotoKind? {
-        let e = ext.lowercased()
-        if rawExtensions.contains(e) { return .raw }
-        if jpegExtensions.contains(e) { return .jpeg }
-        return otherExtensions[e]
+        PhotoKind.kind(forExtension: ext)
     }
 
     public static let empty = StubLibrary(title: "No Folder", folder: nil, items: [], subfolders: [], scanDuration: 0)

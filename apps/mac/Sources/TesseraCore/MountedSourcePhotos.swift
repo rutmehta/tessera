@@ -21,6 +21,18 @@ public struct MountedSourcePhotos: Sendable {
 
         public func preview(maxPixelSize: Int) -> CGImage? {
             guard let descriptor = try? file.open() else { return nil }
+            return preview(descriptor, maxPixelSize: maxPixelSize, embeddedOnly: false)
+        }
+
+        func readPreview<T>(maxPixelSize: Int, _ body: (String, () -> CGImage?) -> T) throws -> T {
+            let descriptor = try file.open()
+            let status = descriptor.status
+            guard status.st_size > 0, status.st_size <= 256 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
+            let revision = "\(status.st_dev):\(status.st_ino):\(status.st_size):\(status.st_mtimespec.tv_sec):\(status.st_mtimespec.tv_nsec):\(status.st_ctimespec.tv_sec):\(status.st_ctimespec.tv_nsec)"
+            return body(revision) { preview(descriptor, maxPixelSize: maxPixelSize, embeddedOnly: kind == .raw) }
+        }
+
+        private func preview(_ descriptor: SourceDescriptor, maxPixelSize: Int, embeddedOnly: Bool) -> CGImage? {
             let context = Unmanaged.passRetained(descriptor)
             var callbacks = CGDataProviderDirectCallbacks(
                 version: 0, getBytePointer: nil, releaseBytePointer: nil,
@@ -40,17 +52,76 @@ public struct MountedSourcePhotos: Sendable {
             guard let source = CGImageSourceCreateWithDataProvider(
                 provider, [kCGImageSourceShouldCache: false] as CFDictionary
             ) else { return nil }
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
+            var options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
                 kCGImageSourceShouldCacheImmediately: true,
-            ] as CFDictionary)
+            ]
+            if !embeddedOnly { options[kCGImageSourceCreateThumbnailFromImageIfAbsent] = true }
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        }
+    }
+
+    struct Scope: Sendable {
+        let root: URL
+        private let identity: FileIdentity
+        private let volume: URL?
+        private let uuid: String?
+
+        init(root: URL, volume: URL? = nil, uuid: String? = nil) throws {
+            self.root = root
+            self.volume = volume
+            self.uuid = uuid
+            if let volume {
+                let anchor = try Self.volumeAnchor(volume, uuid: uuid)
+                let relative = Array(root.pathComponents.dropFirst(volume.pathComponents.count))
+                guard root.pathComponents.starts(with: volume.pathComponents), !relative.isEmpty else { throw staleSource() }
+                identity = FileIdentity(try anchor.descend(relative, device: anchor.status.st_dev).status)
+                _ = try directory()
+            } else {
+                identity = FileIdentity(try SourceDescriptor.absoluteDirectory(root).status)
+            }
+        }
+
+        fileprivate func directory() throws -> SourceDescriptor {
+            let directory: SourceDescriptor
+            if let volume {
+                let anchor = try Self.volumeAnchor(volume, uuid: uuid)
+                directory = try anchor.descend(Array(root.pathComponents.dropFirst(volume.pathComponents.count)),
+                                               device: anchor.status.st_dev)
+            } else {
+                directory = try SourceDescriptor.absoluteDirectory(root)
+            }
+            guard FileIdentity(directory.status) == identity else { throw staleSource() }
+            return directory
+        }
+
+        private static func volumeAnchor(_ volume: URL, uuid: String?) throws -> SourceDescriptor {
+            let anchor = try SourceDescriptor.absoluteDirectory(volume)
+            var filesystem = statfs()
+            guard fstatfs(anchor.fd, &filesystem) == 0,
+                  filesystem.f_flags & UInt32(MNT_LOCAL) != 0 else { throw staleSource() }
+            let mount = withUnsafeBytes(of: &filesystem.f_mntonname) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
+            guard mount == volume.path, let uuid,
+                  try MountedSourceVolume(mount: volume).identity == .disk(uuid: uuid),
+                  FileIdentity(try SourceDescriptor.absoluteDirectory(volume).status) == FileIdentity(anchor.status)
+            else { throw staleSource() }
+            return anchor
+        }
+
+        func isAvailable() -> Bool { (try? directory()) != nil }
+
+        func photos(limit: Int) throws -> [Photo] {
+            try MountedSourcePhotos.list(root: root, folders: [], anchor: directory(), scope: self, limit: limit).photos
         }
     }
 
     public static func list(root: URL, folders: [String]) throws -> Self {
-        let anchor = try SourceDescriptor.absoluteDirectory(root)
+        try list(root: root, folders: folders, anchor: SourceDescriptor.absoluteDirectory(root))
+    }
+
+    private static func list(root: URL, folders: [String], anchor: SourceDescriptor,
+                             scope: Scope? = nil, limit: Int = .max) throws -> Self {
         let identity = FileIdentity(anchor.status)
         let folder = try anchor.descend(folders, device: identity.device)
         var subfolders: [String] = []
@@ -63,12 +134,15 @@ public struct MountedSourcePhotos: Sendable {
             throw error
         }
         defer { closedir(entries) }
+        var scanned = 0
         while true {
             errno = 0
             guard let entry = readdir(entries) else {
                 if errno != 0 { throw posixError() }
                 break
             }
+            scanned += 1
+            if scope != nil, scanned > limit * 4 { throw CocoaError(.fileReadTooLarge) }
             guard let name = withUnsafePointer(to: &entry.pointee.d_name, { pointer in
                 pointer.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) {
                     String(validatingCString: $0)
@@ -79,10 +153,13 @@ public struct MountedSourcePhotos: Sendable {
                   status.st_dev == identity.device else { continue }
             switch status.st_mode & S_IFMT {
             case S_IFDIR:
-                subfolders.append(name)
+                if scope == nil { subfolders.append(name) }
             case S_IFREG:
-                guard let kind = StubLibrary.kind(forExtension: (name as NSString).pathExtension) else { continue }
-                let file = File(root: root, rootIdentity: identity, folders: folders, name: name, identity: FileIdentity(status))
+                guard scope == nil || status.st_nlink == 1,
+                      let kind = PhotoKind.kind(forExtension: (name as NSString).pathExtension) else { continue }
+                guard photos.count < limit else { throw CocoaError(.fileReadTooLarge) }
+                let file = File(root: root, rootIdentity: identity, folders: folders, name: name,
+                                identity: FileIdentity(status), scope: scope)
                 photos.append(Photo(name: name, kind: kind, file: file))
             default:
                 break
@@ -113,13 +190,15 @@ fileprivate struct File: Sendable {
     let folders: [String]
     let name: String
     let identity: FileIdentity
+    let scope: MountedSourcePhotos.Scope?
 
     func open() throws -> SourceDescriptor {
-        let anchor = try SourceDescriptor.absoluteDirectory(root)
+        let anchor = try scope?.directory() ?? SourceDescriptor.absoluteDirectory(root)
         guard FileIdentity(anchor.status) == rootIdentity else { throw staleSource() }
         let folder = try anchor.descend(folders, device: rootIdentity.device)
         let file = try SourceDescriptor(openat(folder.fd, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK))
-        guard (file.status.st_mode & S_IFMT) == S_IFREG, FileIdentity(file.status) == identity else { throw staleSource() }
+        guard (file.status.st_mode & S_IFMT) == S_IFREG, FileIdentity(file.status) == identity,
+              scope == nil || file.status.st_nlink == 1 else { throw staleSource() }
         return file
     }
 }

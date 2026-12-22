@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Tessera · Remote Viewer</title>
+  <link rel="stylesheet" href="/viewer.css">
+  <script type="module" src="/viewer.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Tessera</div>
+    <span class="mast-divider" aria-hidden="true"></span><span class="edition">Remote Viewer</span>
+    <span class="private"><span aria-hidden="true"></span> Private <span class="private-extra">· Read only</span></span>
+  </header>
+
+  <main id="gate" class="gate">
+    <section class="login-panel">
+      <p class="eyebrow"><span></span> PRIVATE ACCESS</p>
+      <h1>Your shoots,<br>wherever you are.</h1>
+      <p>Browse previews from your Mac. Your originals stay on the drive.</p>
+      <form id="login">
+        <label for="passcode">Viewer passcode</label>
+        <input id="passcode" type="password" required spellcheck="false" autocapitalize="off" autocomplete="off">
+        <button type="submit" class="solid">Unlock viewer <span aria-hidden="true">→</span></button>
+      </form>
+      <p id="login-message" class="login-message" role="status"></p>
+    </section>
+  </main>
+
+  <div id="workspace" class="workspace" hidden>
+    <aside class="sidebar">
+      <button id="shoot-toggle" class="shoot-toggle" type="button" aria-expanded="false" aria-controls="shoots">Choose a shoot <span aria-hidden="true">⌄</span></button>
+      <h2 class="side-heading">SHOOTS</h2>
+      <nav id="shoots" aria-label="Permitted shoots"></nav>
+      <div class="side-footer"><span><i></i> MAC COMPANION</span><button id="lock" type="button">Lock</button></div>
+    </aside>
+
+    <main id="gallery" class="gallery">
+      <div class="collection">
+        <div class="collection-heading">
+          <p class="eyebrow"><span></span> FIELD LIBRARY</p>
+          <h1 id="shoot-title" tabindex="-1">Shoots</h1>
+          <p id="shoot-meta" class="shoot-meta"></p>
+        </div>
+        <button id="refresh" class="quiet" type="button" hidden><span aria-hidden="true">↻</span> Refresh</button>
+      </div>
+      <p id="gallery-notice" class="notice" role="status" hidden></p>
+      <section id="gallery-state" class="empty" aria-live="polite"></section>
+      <ol id="grid" class="grid" aria-label="Photo previews" hidden></ol>
+      <nav id="pages" class="pages" aria-label="Photo pages" hidden>
+        <button id="page-prev" type="button" class="quiet">← Previous</button>
+        <span id="page-count"></span>
+        <button id="page-next" type="button" class="quiet">Next →</button>
+      </nav>
+    </main>
+  </div>
+
+  <dialog id="loupe" class="loupe" aria-labelledby="active-name">
+    <div class="loupe-top">
+      <button id="back" type="button" class="quiet"><span aria-hidden="true">‹</span> Grid</button>
+      <div class="capture"><p id="active-name"></p><p id="active-meta"></p></div>
+      <button id="zoom" type="button" class="quiet" aria-pressed="false" disabled>100%</button>
+    </div>
+    <div id="stage" class="stage" tabindex="-1">
+      <img id="large" alt="" draggable="false" hidden>
+      <p id="loupe-message" class="loupe-message" role="status"></p>
+    </div>
+    <div class="loupe-bottom">
+      <button id="previous" type="button" class="quiet step" aria-label="Previous photo">‹</button>
+      <span id="position" aria-live="polite"></span>
+      <button id="next" type="button" class="quiet step" aria-label="Next photo">›</button>
+    </div>
+  </dialog>
+</body>
+</html>

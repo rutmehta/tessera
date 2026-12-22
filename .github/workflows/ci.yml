@@ -10,6 +10,29 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  remote-viewer:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the native photo companion
+        run: bash apps/remote-viewer/build-native.sh "$RUNNER_TEMP/tessera-remote-source"
+      - name: Test the loopback viewer on disposable photos
+        run: node --test apps/remote-viewer/server.test.mjs
+        env:
+          TESSERA_REMOTE_NATIVE: ${{ runner.temp }}/tessera-remote-source
+      - name: Build the Apple Silicon preview executable
+        run: |
+          if [ "$(uname -m)" != arm64 ]; then
+            TESSERA_NATIVE_TARGET=arm64-apple-macosx15.0 bash apps/remote-viewer/build-native.sh "$RUNNER_TEMP/tessera-remote-source"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tessera-remote-source-macos-arm64
+          path: ${{ runner.temp }}/tessera-remote-source
   test:
     runs-on: macos-15
     timeout-minutes: 180
