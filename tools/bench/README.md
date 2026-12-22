@@ -83,6 +83,47 @@ In particular it does not test 1M-image searches, 45 MP RAW processing, 100-imag
 export throughput, app startup, memory limits or AI masks/denoise. M2-17b and
 M2-21c measurements provide historical context, not interchangeable baselines.
 
+## Optional batch-export worker proof
+
+Run on a Mac with an already-built `tessera` from this checkout:
+
+```sh
+python3 tools/bench/batch_export_workers.py --tessera /path/to/tessera
+python3 tools/bench/batch_export_workers.py --policy-only
+```
+
+The proof makes six disposable Bayer DNGs and simple exposure XMP snapshots.
+It uses the same CLI CPU decode, render, resize and JPEG export everywhere:
+one local batch with `--jobs 1`, one with `--jobs 3`, and one split into a local
+lane and two logical worker lanes. Each worker runs one CLI subprocess at a
+time and can only return a staged result; only the owner publishes, without
+overwriting. It checks byte parity between the serial, split and same-revision
+retry outputs, ignoring only the generated ICC profile's creation timestamp.
+For `--jobs 3`, it checks decoded pixel parity because the wider Rayon pool can
+choose a JPEG stream with restart markers. It exercises
+a killed subprocess, stale source/recipe and superseded attempt rejection,
+and confirms that path-only export does not create an index. Workers use no
+app or library directories and open no listeners. This does not change app
+job admission or interactive rendering.
+
+Read the JSON estimates and timings separately. Placement compares queue time
++ render/encode + modeled round-trip and transfer cost. A warm lane already
+has the exact RAW and recipe snapshot; a cold lane must copy it. The trial
+reports source and JPEG byte counts, one real cold file copy, worker CLI wall
+time (including startup and staged output), owner publication, and split wall
+time (excluding the reported cost of pre-seeding the warm copies). OS cache
+state is uncontrolled; simulated network costs are not delays in the timed
+trial. The lanes still share a single Mac's CPU, memory, and disk. The CI smoke
+test checks behavior, not speed; repeat at relevant sizes on the actual
+hardware before making throughput claims.
+
+A peer pilot would need explicitly authorized devices, verified access to the
+exact source revision and compatible renderer/dependencies, bounded advertised
+capacity and attempt deadlines. Keep the source of truth and output commit on
+the owner. Start with low-priority web JPEG batches and prefer local when the
+measured saving does not cover dispatch. Do not send viewport/slider work or
+give a worker catalog, source, or final-output write access.
+
 ## App diagnostics (M2-53)
 
 `app_timing.py` uses a freshly verified `Support/make-app.sh release` bundle and
