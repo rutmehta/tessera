@@ -297,6 +297,9 @@ fn run(cli: &Cli) -> Result<Value> {
     if let Command::Actions(command) = &cli.command {
         return actions::run(&app, command);
     }
+    if let Command::Export(options) = &cli.command {
+        return export::run(&app, options);
+    }
     std::fs::create_dir_all(&app)?;
     let mut index = Index::open(app.join("index.sqlite"))?;
     match &cli.command {
@@ -306,7 +309,7 @@ fn run(cli: &Cli) -> Result<Value> {
             unreachable!("registry commands are handled before opening the index")
         }
         Command::Actions(_) => unreachable!("actions handled before opening index"),
-        Command::Export(options) => export::run(&index, &app, options),
+        Command::Export(_) => unreachable!("export opens an index only for query selection"),
         Command::Ml(command) => match command {
             Ml::Models | Ml::Check => models::run(&app, matches!(command, Ml::Check)),
             _ => understanding::run(&app, &index, command),

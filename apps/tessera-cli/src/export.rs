@@ -87,8 +87,10 @@ pub struct Options {
     after_export_timeout: u32,
 }
 
-fn paths(index: &Index, options: &Options) -> Result<Vec<PathBuf>> {
+fn paths(app_dir: &Path, options: &Options) -> Result<Vec<PathBuf>> {
     if let Some(query) = &options.query {
+        std::fs::create_dir_all(app_dir)?;
+        let index = Index::open(app_dir.join("index.sqlite"))?;
         let mut paths = index
             .search(&Query {
                 text: Some(query.clone()),
@@ -349,7 +351,7 @@ fn preflight_upscale(
     Ok(())
 }
 
-pub fn run(index: &Index, app_dir: &Path, options: &Options) -> Result<Value> {
+pub fn run(app_dir: &Path, options: &Options) -> Result<Value> {
     let actions = export::AfterExportActions {
         reveal: options.reveal,
         open_in_app: options.open_in_app.clone(),
@@ -358,7 +360,7 @@ pub fn run(index: &Index, app_dir: &Path, options: &Options) -> Result<Value> {
     };
     actions.validate()?;
     let settings = settings(options)?;
-    let paths = paths(index, options)?;
+    let paths = paths(app_dir, options)?;
     ensure!(!paths.is_empty(), "no images matched export input");
     let cancel = CancellationToken::new();
     let signal = cancel.clone();
