@@ -75,4 +75,4 @@ Do not run these steps as part of development. The companion stays bound to `127
 
 ## Validation
 
-CI compiles only the needed Swift bridge files for this companion and runs `node --test apps/remote-viewer/server.test.mjs` against disposable photos and the actual binary. The existing desktop checks remain in place. To rerun these integration tests without compiling on your machine, set `TESSERA_REMOTE_NATIVE` to the downloaded executable.
+CI compiles only the needed Swift bridge files, runs `node --test apps/remote-viewer/server.test.mjs` against disposable photos and the Intel macOS binary, and cross-builds the matching Apple Silicon executable. The existing desktop checks remain in place. To rerun these integration tests without compiling on your machine, set `TESSERA_REMOTE_NATIVE` to the downloaded executable.

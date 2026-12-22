@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   remote-viewer:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -25,10 +25,9 @@ jobs:
         env:
           TESSERA_REMOTE_NATIVE: ${{ runner.temp }}/tessera-remote-source
       - name: Build the Apple Silicon preview executable
-        run: |
-          if [ "$(uname -m)" != arm64 ]; then
-            TESSERA_NATIVE_TARGET=arm64-apple-macosx15.0 bash apps/remote-viewer/build-native.sh "$RUNNER_TEMP/tessera-remote-source"
-          fi
+        env:
+          TESSERA_NATIVE_TARGET: arm64-apple-macosx15.0
+        run: bash apps/remote-viewer/build-native.sh "$RUNNER_TEMP/tessera-remote-source"
       - uses: actions/upload-artifact@v4
         with:
           name: tessera-remote-source-macos-arm64
