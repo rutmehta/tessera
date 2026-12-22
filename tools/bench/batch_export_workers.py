@@ -173,6 +173,55 @@ def check_policy():
     return observed
 
 
+def comparable_jpeg(jpeg):
+    """Compare without the Little CMS creation time; do not change published bytes."""
+    require(jpeg.startswith(b"\xff\xd8") and jpeg.endswith(b"\xff\xd9"), "incomplete JPEG")
+    at = 2
+    while jpeg[at:at + 2] != b"\xff\xda":
+        require(len(jpeg) - at >= 4 and jpeg[at] == 0xff, "invalid JPEG header")
+        length, = struct.unpack_from(">H", jpeg, at + 2)
+        end = at + 2 + length
+        require(length >= 2 and end < len(jpeg), "invalid JPEG segment")
+        if jpeg[at:at + 2] == b"\xff\xe2":
+            label = b"ICC_PROFILE\0\x01\x01"
+            start = at + 4 + len(label)
+            if jpeg[at + 4:start] == label and start + 40 <= end:
+                require(jpeg[start + 36:start + 40] == b"acsp", "invalid ICC profile header")
+                return jpeg[:start + 24] + b"\0" * 12 + jpeg[start + 36:]
+        at = end
+    return jpeg
+
+
+def decoded_pixels(jpeg, bmp):
+    subprocess.run(["/usr/bin/sips", "-s", "format", "bmp", jpeg, "--out", bmp],
+                   check=True, capture_output=True)
+    data = bmp.read_bytes()
+    offset, = struct.unpack_from("<I", data, 10)
+    _, width, height, planes, bpp, compression = struct.unpack_from("<IiiHHI", data, 14)
+    require(data.startswith(b"BM") and planes == 1 and bpp in (24, 32) and compression == 0,
+            "unexpected ImageIO BMP format")
+    row_bytes = width * (bpp // 8)
+    stride = (row_bytes + 3) & ~3
+    require(offset + abs(height) * stride <= len(data), "truncated ImageIO BMP")
+    rows = tuple(data[i:i + row_bytes] for i in range(offset, offset + abs(height) * stride, stride))
+    return width, height, bpp, rows
+
+
+def compare_local_parallel(baseline, parallel, expected):
+    different_encodes = []
+    with tempfile.TemporaryDirectory(dir=parallel.parent) as tmp:
+        for job, jpeg in expected.items():
+            name = f"{job}.jpg"
+            if comparable_jpeg((parallel / name).read_bytes()) == comparable_jpeg(jpeg):
+                continue
+            # A wider Rayon export pool can select the restart-marker JPEG encoder.
+            first = decoded_pixels(baseline / name, Path(tmp) / "serial.bmp")
+            second = decoded_pixels(parallel / name, Path(tmp) / "parallel.bmp")
+            require(first == second, f"{job}: local parallel export changed decoded pixels")
+            different_encodes.append(job)
+    return different_encodes
+
+
 class Trial:
     def __init__(self, cli, root):
         self.cli = cli
@@ -254,11 +303,10 @@ def run(cli, root, width):
     baseline = root / "baseline"
     _, serial_ms = trial.call(inputs, baseline)
     expected = {job: (baseline / f"{job}.jpg").read_bytes() for job in photos}
-    require(len(set(expected.values())) == len(photos), "fixtures must render distinctly")
+    comparable = {job: comparable_jpeg(jpeg) for job, jpeg in expected.items()}
+    require(len(set(comparable.values())) == len(photos), "fixtures must render distinctly")
     parallel = root / "local-parallel"
     _, parallel_ms = trial.call(inputs, parallel, jobs=3)
-    require(all((parallel / f"{job}.jpg").read_bytes() == jpeg for job, jpeg in expected.items()),
-            "local parallel export changed fixture outputs")
 
     # The owner seeds copies to model existing peer-local originals, not warm OS caches.
     warm_stage_ms = 0.0
@@ -306,7 +354,8 @@ def run(cli, root, width):
                 fallback = delivery is None
                 if fallback:
                     delivery = trial.render(trial.start(photos[job]), photos[job], "local")
-                require(delivery.jpeg == expected[job], f"{job}: not equal to serial export")
+                require(comparable_jpeg(delivery.jpeg) == comparable[job],
+                        f"{job}: not equal to serial export")
                 commit_start = perf_counter()
                 require(trial.publish(delivery, photos[job]), f"{job}: rejected current export")
                 timings[job] = {
@@ -323,7 +372,7 @@ def run(cli, root, width):
     older = trial.start(source)
     staged, cold_ms = stage(source, root / "cache" / "fault")
     late = trial.render(older, staged, "a")
-    require(late.jpeg == expected["photo-0"], "cold copy changed JPEG")
+    require(comparable_jpeg(late.jpeg) == comparable["photo-0"], "cold copy changed JPEG")
     lost = trial.start(source)
     require(not trial.publish(late, source), "superseded attempt was accepted")
     try:
@@ -334,7 +383,8 @@ def run(cli, root, width):
         raise RuntimeError("worker did not drop")
     retry = trial.start(source)
     recovered = trial.render(retry, source, "local")
-    require(recovered.jpeg == late.jpeg, "local retry changed JPEG for the same revision")
+    require(comparable_jpeg(recovered.jpeg) == comparable_jpeg(late.jpeg),
+            "local retry changed JPEG for the same revision")
     require(not trial.publish(late, source), "late reply after local retry was accepted")
     require(trial.publish(recovered, source), "local recovery did not publish")
     require(not trial.publish(recovered, source), "local recovery published twice")
@@ -352,12 +402,15 @@ def run(cli, root, width):
     late_edit = trial.render(request, stale_source, "b")
     require(not trial.publish(late_edit, source), "stale recipe was accepted")
     correct = trial.render(trial.start(source), source, "local")
-    require(correct.jpeg != stale.jpeg, "edit did not affect actual fixture output")
+    require(comparable_jpeg(correct.jpeg) != comparable_jpeg(stale.jpeg),
+            "edit did not affect actual fixture output")
     require(trial.publish(correct, source), "current recipe was rejected")
     require(not trial.publish(correct, source), "duplicate commit was accepted")
     require(not trial.catalog.exists(), "path export created or opened the catalog")
+    different_encodes = compare_local_parallel(baseline, parallel, expected)
     return {
         "serial_batch_ms": serial_ms, "local_jobs_3_ms": parallel_ms,
+        "local_jobs_3_equal_pixels_different_jpeg": different_encodes,
         "split_wall_ms": round(split_ms, 3),
         "warm_seed_copy_ms_excluded": round(warm_stage_ms, 3),
         "source_bytes": source_sizes, "jpeg_bytes": output_sizes, "placement": decisions,

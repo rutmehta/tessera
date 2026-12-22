@@ -97,11 +97,14 @@ It uses the same CLI CPU decode, render, resize and JPEG export everywhere:
 one local batch with `--jobs 1`, one with `--jobs 3`, and one split into a local
 lane and two logical worker lanes. Each worker runs one CLI subprocess at a
 time and can only return a staged result; only the owner publishes, without
-overwriting. It checks byte parity, a killed subprocess and same-revision
-local retry, stale source/recipe and superseded attempt rejection, and that a
-path-only export does not create an index. Workers use no app or library
-directories and open no listeners. This does not change app job admission or
-interactive rendering.
+overwriting. It checks byte parity between the serial, split and same-revision
+retry outputs, ignoring only the generated ICC profile's creation timestamp.
+For `--jobs 3`, it checks decoded pixel parity because the wider Rayon pool can
+choose a JPEG stream with restart markers. It exercises
+a killed subprocess, stale source/recipe and superseded attempt rejection,
+and confirms that path-only export does not create an index. Workers use no
+app or library directories and open no listeners. This does not change app
+job admission or interactive rendering.
 
 Read the JSON estimates and timings separately. Placement compares queue time
 + render/encode + modeled round-trip and transfer cost. A warm lane already
