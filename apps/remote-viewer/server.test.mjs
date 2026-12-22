@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, link, rm, symlink, writeFile, realpath } from 'node:fs/promises'
 import { request as http, createServer } from 'node:http'
@@ -8,10 +8,13 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 import { test } from 'node:test'
+import { promisify } from 'node:util'
 import { startViewer } from './server.mjs'
 
 const native = process.env.TESSERA_REMOTE_NATIVE
 const jpeg = new URL('../../crates/raw-decode/tests/fixtures/solid-512.jpg', import.meta.url)
+const exec = promisify(execFile)
+const fakeUUID = '00000000-0000-0000-0000-000000000001'
 
 async function port() {
   const listener = createServer().listen(0, '127.0.0.1')
@@ -133,15 +136,17 @@ test('remote mode needs both proxy identity and a viewer passcode, even without 
   const config = join(root, 'viewer.json')
   const key = randomBytes(32).toString('hex')
   const p = await port()
-  const remote = { origin: 'https://mini.example.ts.net:8443', user: 'owner@example.net' }
+  const remote = { origin: 'https://host.example-tailnet.ts.net:9443', user: 'owner@example.invalid' }
+  const grant = {
+    name: 'Not mounted', id: 'approved-shoot', kind: 'archive',
+    volume: `/Volumes/Tessera-Unmounted-${randomBytes(8).toString('hex')}`, folder: 'Selected Shoot', uuid: fakeUUID,
+  }
   await writeFile(config, JSON.stringify({
-    port: p, passcode: key, remote,
-    shoots: [{ name: 'Not inspected', id: 'approved-shoot', path: '/Volumes/Rut photo/Not Used',
-      uuid: '00000000-0000-0000-0000-000000000001' }],
+    port: p, passcode: key, remote, shoots: [grant],
   }), { mode: 0o600 })
   const server = await startViewer(config, native)
   t.after(() => { server.close(); server.closeAllConnections() })
-  const transport = { Host: 'mini.example.ts.net:8443', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': remote.user }
+  const transport = { Host: new URL(remote.origin).host, 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': remote.user }
   const authorized = client(p, { ...transport, Authorization: `Bearer ${key}` })
   const proxyOnly = client(p, transport)
   const local = client(p, { Authorization: `Bearer ${key}` })
@@ -149,15 +154,155 @@ test('remote mode needs both proxy identity and a viewer passcode, even without 
   assert.equal((await authorized('/api/shoots', { 'Tailscale-User-Login': 'other@example.net' })).status, 403)
   assert.equal((await authorized('/api/shoots', { 'X-Forwarded-Proto': 'http' })).status, 403)
   assert.equal((await authorized('/api/shoots', { 'Sec-Fetch-Site': 'same-site' })).status, 403)
+  assert.equal((await authorized('/api/shoots', { Host: transport.Host.replace('9443', '8443') })).status, 403)
+  assert.equal((await authorized('/api/shoots', { Origin: remote.origin.replace('9443', '8443') })).status, 403)
   assert.equal((await proxyOnly('/api/shoots')).status, 401)
   assert.equal((await authorized('/')).status, 200)
+  assert.equal((await authorized('/api/shoots')).json.shoots[0].available, false)
+  const refresh = '/api/shoots/approved-shoot/refresh'
+  assert.equal((await authorized(refresh, {}, 'POST')).status, 403)
+  assert.equal((await authorized(refresh, { Origin: remote.origin }, 'POST')).json.error, 'unmounted')
   await assert.rejects(startViewer(await makeConfig({ fixtureRoot: root }), native), /loopback-only/)
-  await assert.rejects(startViewer(await makeConfig({ shoots: [{ id: 'x', name: 'Other', path: '/Volumes/different/photo' }] }), native), /approved volume/)
+  for (const origin of [
+    'http://host.example-tailnet.ts.net:9443', 'https://host.example-tailnet.ts.net',
+    'https://host.example-tailnet.ts.net:443', 'https://host.example-tailnet.ts.net:9443/path',
+    'https://host.example-tailnet.ts.net:9443#fragment', 'https://host.example-tailnet.ts.net:09443',
+    'https://host.example-tailnet.ts.net.evil.invalid:9443', 'https://user@host.example-tailnet.ts.net:9443',
+  ]) {
+    await assert.rejects(startViewer(await makeConfig({ remote: { ...remote, origin } }), native), /exact HTTPS/)
+  }
+  for (const relaxed of [
+    { folder: '' }, { folder: '../Selected' }, { folder: '/Selected' }, { volume: '/Volumes/One/Two' },
+    { volume: '/private/tmp' }, { uuid: '' }, { path: '/Volumes/Arbitrary/Selected' },
+  ]) {
+    await assert.rejects(startViewer(await makeConfig({ shoots: [{ ...grant, ...relaxed }] }), native), /exact relative folder/)
+  }
+  for (const folder of ['DCIM', 'DCIM/100CAM/Another', 'Movies/100CAM']) {
+    await assert.rejects(startViewer(await makeConfig({ shoots: [{ ...grant, kind: 'card', folder }] }), native), /exactly one DCIM child/)
+  }
 
   async function makeConfig(overrides) {
     const path = join(root, `config-${randomBytes(4).toString('hex')}.json`)
-    await writeFile(path, JSON.stringify({ port: p, remote, passcode: key, ...overrides }), { mode: 0o600 })
+    await writeFile(path, JSON.stringify({ port: p, remote, passcode: key, shoots: [grant], ...overrides }), { mode: 0o600 })
     return path
+  }
+})
+
+test('authenticated sample mode serves only bundled photos and cleans up its temporary shoot', async t => {
+  const root = await fixture(t)
+  const config = join(root, 'viewer.json')
+  const key = randomBytes(32).toString('hex')
+  const p = await port()
+  const remote = { origin: 'https://host.example-tailnet.ts.net:9443', user: 'owner@example.invalid' }
+  const configData = { port: p, passcode: key, remote, sample: true }
+  for (const extra of [{ fixtureRoot: root }, { shoots: [{ path: root }] }, { path: root }]) {
+    await writeFile(config, JSON.stringify({ ...configData, ...extra }), { mode: 0o600 })
+    await assert.rejects(startViewer(config, native), /only the bundled/)
+  }
+  await writeFile(config, JSON.stringify(configData), { mode: 0o600 })
+  const tmpBefore = process.env.TMPDIR
+  let server
+  try {
+    process.env.TMPDIR = root
+    server = await startViewer(config, native)
+  } finally {
+    if (tmpBefore === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = tmpBefore
+  }
+  try {
+    const [sampleDir] = (await readdir(root)).filter(name => name.startsWith('tessera-sample-'))
+    assert.ok(sampleDir)
+    await copyFile(jpeg, join(root, sampleDir, 'Not a bundled sample.jpg'))
+
+    const transport = { Host: new URL(remote.origin).host, 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': remote.user }
+    const allowed = client(p, { ...transport, Authorization: `Bearer ${key}` })
+    const noPasscode = client(p, transport)
+    const route = '/api/shoots/public-samples/photos'
+    const catalog = await allowed('/api/shoots')
+    assert.deepEqual(catalog.json.shoots, [{ id: 'public-samples', name: 'Public CC0 samples', available: true }])
+    const { revision, photos } = (await allowed(route)).json
+    assert.deepEqual(photos.map(x => x.name), ['01 Harbour.jpg', '02 Twilight trees.jpg', '03 Still life.jpg', '04 Colour study.jpg'])
+    const image = `${route}/${revision}/0/loupe`
+    assert.equal((await noPasscode(image)).status, 401)
+    assert.equal((await allowed(image, { 'Tailscale-User-Login': 'another@example.invalid' })).status, 403)
+    assert.equal((await allowed(`${route}/${revision}/4/loupe`)).status, 409)
+    assert.equal((await allowed(image)).bytes.readUInt16BE(), 0xffd8)
+  } finally {
+    await new Promise(resolve => {
+      server.close(resolve)
+      server.closeAllConnections()
+    })
+  }
+  assert.deepEqual(await readdir(root), ['viewer.json'])
+})
+
+test('an exact DCIM card grant rejects a different mounted volume with the same name', { timeout: 120_000 }, async t => {
+  const root = await fixture(t)
+  const folder = 'DCIM/100TESS'
+  const source = join(root, 'source')
+  const label = `Tessera-Card-${randomBytes(6).toString('hex')}`
+  const volume = `/Volumes/${label}`
+  const config = join(root, 'viewer.json')
+  const key = randomBytes(32).toString('hex')
+  const p = await port()
+  let attached = false, server
+  async function attach(disk) {
+    await exec('/usr/bin/hdiutil', ['attach', '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', volume, disk])
+    attached = true
+    const { stdout } = await exec('/usr/sbin/diskutil', ['info', '-plist', volume])
+    const uuid = /<key>VolumeUUID<\/key>\s*<string>([^<]+)<\/string>/.exec(stdout)?.[1]
+    assert.ok(uuid, 'A disposable disk image should have a volume UUID')
+    return uuid
+  }
+  async function detach() {
+    await exec('/usr/bin/hdiutil', ['detach', volume])
+    attached = false
+  }
+  async function stop() {
+    if (!server) return
+    const current = server
+    server = undefined
+    await new Promise(resolve => {
+      current.close(resolve)
+      current.closeAllConnections()
+    })
+  }
+
+  await mkdir(join(source, folder), { recursive: true })
+  await copyFile(jpeg, join(source, folder, 'DSC_0001.JPG'))
+  await symlink('100TESS', join(source, 'DCIM', '101LINK'))
+  const disks = []
+  for (const name of ['original', 'replacement']) {
+    const disk = join(root, `${name}.dmg`)
+    await exec('/usr/bin/hdiutil', ['create', '-srcfolder', source, '-volname', label, '-fs', 'HFS+', '-format', 'UDRO', disk])
+    disks.push(disk)
+  }
+
+  try {
+    const uuid = await attach(disks[0])
+    const grant = { id: 'card-shoot', name: 'Card shoot', kind: 'card', volume, uuid, folder }
+    await writeFile(config, JSON.stringify({
+      port: p, passcode: key, shoots: [grant, { ...grant, id: 'link', folder: 'DCIM/101LINK' }],
+    }), { mode: 0o600 })
+    server = await startViewer(config, native)
+    const access = client(p, { Authorization: `Bearer ${key}` })
+    assert.deepEqual((await access('/api/shoots')).json.shoots.map(s => s.available), [true, false])
+    const route = '/api/shoots/card-shoot/photos'
+    const { revision, photos } = (await access(route)).json
+    assert.deepEqual(photos, [{ name: 'DSC_0001.JPG', kind: 'JPEG' }])
+    const preview = `${route}/${revision}/0/loupe`
+    assert.equal((await access(preview)).status, 200)
+    assert.equal((await access('/api/shoots/link/photos')).json.error, 'unmounted')
+    await detach()
+    assert.equal((await access(preview)).json.error, 'unmounted')
+    assert.notEqual(await attach(disks[1]), uuid)
+    assert.equal((await access(route)).json.error, 'unmounted')
+    await stop()
+    server = await startViewer(config, native)
+    assert.equal((await access(route)).json.error, 'unmounted')
+  } finally {
+    await stop()
+    if (attached) await detach()
   }
 })
 

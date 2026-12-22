@@ -19,6 +19,8 @@ private struct ShootConfig: Decodable {
     let path: String
     let volume: String?
     let uuid: String?
+    let removable: Bool?
+    let names: [String]?
 }
 
 private struct Snapshot {
@@ -38,7 +40,8 @@ private final class Shoot {
             scope = try? MountedSourcePhotos.Scope(
                 root: URL(fileURLWithPath: config.path, isDirectory: true),
                 volume: config.volume.map { URL(fileURLWithPath: $0, isDirectory: true) },
-                uuid: config.uuid
+                uuid: config.uuid,
+                removable: config.removable == true
             )
         }
         return scope?.isAvailable() == true
@@ -71,7 +74,8 @@ private final class Viewer {
         case "list":
             if request.revision == nil && (shoot.snapshot == nil || request.refresh == true) {
                 do {
-                    shoot.snapshot = Snapshot(photos: try scope.photos(limit: 20_000))
+                    let names = shoot.config.names.map { Set($0) }
+                    shoot.snapshot = Snapshot(photos: try scope.photos(limit: 20_000, names: names))
                 } catch let error as CocoaError where error.code == .fileReadTooLarge {
                     return ["error": "too_many_photos"]
                 } catch {

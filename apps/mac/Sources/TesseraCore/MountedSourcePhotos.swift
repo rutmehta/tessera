@@ -72,13 +72,15 @@ public struct MountedSourcePhotos: Sendable {
         private let identity: FileIdentity
         private let volume: URL?
         private let uuid: String?
+        private let removable: Bool
 
-        init(root: URL, volume: URL? = nil, uuid: String? = nil) throws {
+        init(root: URL, volume: URL? = nil, uuid: String? = nil, removable: Bool = false) throws {
             self.root = root
             self.volume = volume
             self.uuid = uuid
+            self.removable = removable
             if let volume {
-                let anchor = try Self.volumeAnchor(volume, uuid: uuid)
+                let anchor = try Self.volumeAnchor(volume, uuid: uuid, removable: removable)
                 let relative = Array(root.pathComponents.dropFirst(volume.pathComponents.count))
                 guard root.pathComponents.starts(with: volume.pathComponents), !relative.isEmpty else { throw staleSource() }
                 identity = FileIdentity(try anchor.descend(relative, device: anchor.status.st_dev).status)
@@ -91,7 +93,7 @@ public struct MountedSourcePhotos: Sendable {
         fileprivate func directory() throws -> SourceDescriptor {
             let directory: SourceDescriptor
             if let volume {
-                let anchor = try Self.volumeAnchor(volume, uuid: uuid)
+                let anchor = try Self.volumeAnchor(volume, uuid: uuid, removable: removable)
                 directory = try anchor.descend(Array(root.pathComponents.dropFirst(volume.pathComponents.count)),
                                                device: anchor.status.st_dev)
             } else {
@@ -101,23 +103,28 @@ public struct MountedSourcePhotos: Sendable {
             return directory
         }
 
-        private static func volumeAnchor(_ volume: URL, uuid: String?) throws -> SourceDescriptor {
+        private static func volumeAnchor(_ volume: URL, uuid: String?, removable: Bool) throws -> SourceDescriptor {
             let anchor = try SourceDescriptor.absoluteDirectory(volume)
             var filesystem = statfs()
             guard fstatfs(anchor.fd, &filesystem) == 0,
                   filesystem.f_flags & UInt32(MNT_LOCAL) != 0 else { throw staleSource() }
             let mount = withUnsafeBytes(of: &filesystem.f_mntonname) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
-            guard mount == volume.path, let uuid,
-                  try MountedSourceVolume(mount: volume).identity == .disk(uuid: uuid),
-                  FileIdentity(try SourceDescriptor.absoluteDirectory(volume).status) == FileIdentity(anchor.status)
+            guard mount == volume.path, let uuid, try MountedSourceVolume(mount: volume).identity == .disk(uuid: uuid)
+            else { throw staleSource() }
+            if removable {
+                let flags = try volume.resourceValues(forKeys: [.volumeIsRemovableKey, .volumeIsEjectableKey])
+                guard flags.volumeIsRemovable == true || flags.volumeIsEjectable == true else { throw staleSource() }
+            }
+            guard FileIdentity(try SourceDescriptor.absoluteDirectory(volume).status) == FileIdentity(anchor.status)
             else { throw staleSource() }
             return anchor
         }
 
         func isAvailable() -> Bool { (try? directory()) != nil }
 
-        func photos(limit: Int) throws -> [Photo] {
-            try MountedSourcePhotos.list(root: root, folders: [], anchor: directory(), scope: self, limit: limit).photos
+        func photos(limit: Int, names: Set<String>?) throws -> [Photo] {
+            try MountedSourcePhotos.list(root: root, folders: [], anchor: directory(), scope: self,
+                                         limit: limit, names: names).photos
         }
     }
 
@@ -126,7 +133,7 @@ public struct MountedSourcePhotos: Sendable {
     }
 
     private static func list(root: URL, folders: [String], anchor: SourceDescriptor,
-                             scope: Scope? = nil, limit: Int = .max) throws -> Self {
+                             scope: Scope? = nil, limit: Int = .max, names: Set<String>? = nil) throws -> Self {
         let identity = FileIdentity(anchor.status)
         let folder = try anchor.descend(folders, device: identity.device)
         var subfolders: [String] = []
@@ -152,7 +159,7 @@ public struct MountedSourcePhotos: Sendable {
                 pointer.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) {
                     String(validatingCString: $0)
                 }
-            }), !name.hasPrefix(".") else { continue }
+            }), !name.hasPrefix("."), names?.contains(name) ?? true else { continue }
             var status = stat()
             guard fstatat(folder.fd, name, &status, AT_SYMLINK_NOFOLLOW) == 0,
                   status.st_dev == identity.device else { continue }

@@ -1,16 +1,23 @@
 import { spawn } from 'node:child_process'
-import { timingSafeEqual } from 'node:crypto'
-import { constants, closeSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs'
+import { createHash, timingSafeEqual } from 'node:crypto'
+import {
+  constants, closeSync, fstatSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { basename, dirname, isAbsolute, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 
 const keyPattern = /^[0-9a-f]{64}$/
 const idPattern = /^[a-z0-9][a-z0-9-]{0,39}$/
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-const mounts = ['/Volumes/Rut photo', '/Volumes/Rut video']
+const sampleImages = [
+  ['01 Harbour.jpg', 'hero-harbour.jpg', '1f12121d4cad4da555e2a0816e6c84f29b8901b65873e521eccb8f8e29741fc2'],
+  ['02 Twilight trees.jpg', 'hero-trees.jpg', 'b6842207739d6109bf2da275b84a10a6cc2d5d3c6a1cc0ebc6df703346c2d90c'],
+  ['03 Still life.jpg', 'canon-cr3.jpg', '2691b274eec4dce2b233806502b3ce1d29fd5a621689232d25197ff770c1d6b1'],
+  ['04 Colour study.jpg', 'sony-arw.jpg', 'ee1082bc572222ab40dcaa24d0b438f333d35b889250750118373e863e77827e'],
+]
 const headers = {
   'Cache-Control': 'no-store',
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -36,35 +43,91 @@ function privateConfig(file) {
 }
 
 function verifyConfig(config) {
-  const { passcode, shoots, port = 4781, remote, fixtureRoot } = config
-  if (!keyPattern.test(passcode) || typeof passcode !== 'string') throw new Error('Use a 64-character hex passcode.')
+  const { passcode, shoots, port = 4781, remote, fixtureRoot, sample } = config
+  if (typeof passcode !== 'string' || !keyPattern.test(passcode)) throw new Error('Use a 64-character hex passcode.')
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Choose an unprivileged loopback port.')
-  const local = `http://127.0.0.1:${port}`
-  if (remote && (!/^https:\/\/[a-z0-9.-]+\.ts\.net:8443$/.test(remote.origin) ||
-      typeof remote.user !== 'string' || !/^[!-~]{1,254}$/.test(remote.user) || remote.user.includes(','))) {
-    throw new Error('Remote mode requires the exact HTTPS Serve origin on port 8443 and one Tailscale login.')
+  let origin = new URL(`http://127.0.0.1:${port}`)
+  if (remote !== undefined) {
+    try {
+      if (typeof remote?.origin !== 'string') throw new Error()
+      const candidate = new URL(remote.origin)
+      const labels = candidate.hostname.split('.')
+      if (candidate.origin !== remote.origin || candidate.protocol !== 'https:' || Number(candidate.port) < 1024 ||
+          labels.length < 4 || !candidate.hostname.endsWith('.ts.net') ||
+          labels.some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ||
+          typeof remote.user !== 'string' || !/^[!-~]{1,254}$/.test(remote.user) || remote.user.includes(',')) {
+        throw new Error()
+      }
+      origin = candidate
+    } catch {
+      throw new Error('Remote mode requires an exact HTTPS .ts.net origin with an explicit unprivileged port and one Tailscale login.')
+    }
   }
-  if (fixtureRoot && (remote || typeof fixtureRoot !== 'string' ||
+  if (sample !== undefined) {
+    if (sample !== true || Object.keys(config).some(key => !['passcode', 'port', 'remote', 'sample'].includes(key))) {
+      throw new Error('Sample mode uses only the bundled CC0 photos. Omit shoots and fixtureRoot.')
+    }
+    return { port, remote, origin, passcode, sample }
+  }
+  if (fixtureRoot !== undefined && (remote !== undefined || typeof fixtureRoot !== 'string' ||
       dirname(fixtureRoot) !== realpathSync(tmpdir()) || !/^tessera-fixture-[A-Za-z0-9]+$/.test(basename(fixtureRoot)))) {
     throw new Error('Fixture mode is loopback-only and needs a tessera-fixture-* folder under your canonical temporary directory.')
   }
   if (!Array.isArray(shoots) || shoots.length < 1 || shoots.length > 12) throw new Error('Configure 1 to 12 shoots.')
   const ids = new Set()
-  const sources = shoots.map(({ id, name, path, uuid }) => {
+  const component = part => part.length > 0 && !part.startsWith('.') && !/[/\0]/.test(part)
+  const sources = shoots.map(({ id, name, path, uuid, volume, folder, kind }) => {
     if (typeof id !== 'string' || !idPattern.test(id) || ids.has(id) ||
-        typeof name !== 'string' || !name.trim() || name.length > 100 ||
-        typeof path !== 'string' || !isAbsolute(path) || path.length > 1024 ||
-        path.split(sep).slice(1).some(part => !part || part.startsWith('.') || part.includes('\0'))) {
-      throw new Error('Give each shoot a unique id, a name and an absolute, non-hidden folder path.')
+        typeof name !== 'string' || !name.trim() || name.length > 100) {
+      throw new Error('Give each shoot a unique id and a name.')
     }
     ids.add(id)
-    const volume = fixtureRoot ? null : mounts.find(mount => path.startsWith(`${mount}/`))
-    if (fixtureRoot ? !path.startsWith(`${fixtureRoot}/`) : !volume || typeof uuid !== 'string' || !uuidPattern.test(uuid)) {
-      throw new Error('Choose a shoot below an approved volume and supply its volume UUID (not an entire volume).')
+    if (fixtureRoot) {
+      if (typeof path !== 'string' || !isAbsolute(path) || path.length > 1024 ||
+          !path.startsWith(`${fixtureRoot}/`) || !path.split(sep).slice(1).every(component)) {
+        throw new Error('Choose an exact folder below the temporary fixture root.')
+      }
+      return { id, name, path }
     }
-    return { id, name, path, volume, uuid: volume ? uuid.toLowerCase() : null }
+    if (path !== undefined || !['archive', 'card'].includes(kind) ||
+        typeof uuid !== 'string' || !uuidPattern.test(uuid) ||
+        typeof volume !== 'string' || !volume.startsWith('/Volumes/') || volume.length > 264 ||
+        !component(volume.slice('/Volumes/'.length)) ||
+        typeof folder !== 'string' || folder.length > 768 || !folder.split('/').every(component)) {
+      throw new Error('Specify an exact relative folder, a local /Volumes mount, its volume UUID and a shoot kind. An entire volume is not a shoot.')
+    }
+    const parts = folder.split('/')
+    if (kind === 'card' ? parts.length !== 2 || parts[0] !== 'DCIM' : parts[0].toUpperCase() === 'DCIM') {
+      throw new Error('A card grant must select exactly one DCIM child, for example DCIM/100CAM.')
+    }
+    return { id, name, path: `${volume}/${folder}`, volume, uuid: uuid.toLowerCase(), removable: kind === 'card' }
   })
-  return { port, remote, origin: new URL(remote?.origin ?? local), passcode, sources }
+  return { port, remote, origin, passcode, sources }
+}
+
+function bundledSamples() {
+  const path = mkdtempSync(join(realpathSync(tmpdir()), 'tessera-sample-'))
+  const dispose = () => rmSync(path, { recursive: true, force: true })
+  try {
+    for (const [name, asset, expected] of sampleImages) {
+      const file = new URL(`../../docs/design/workspace-redesign/img/${asset}`, import.meta.url)
+      const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+      try {
+        const stat = fstatSync(fd)
+        if (!stat.isFile() || stat.size > 256 * 1024) throw new Error('Invalid bundled sample image.')
+        const bytes = readFileSync(fd)
+        if (createHash('sha256').update(bytes).digest('hex') !== expected) throw new Error('Invalid bundled sample image.')
+        writeFileSync(join(path, name), bytes, { flag: 'wx', mode: 0o400 })
+      } finally { closeSync(fd) }
+    }
+    return {
+      dispose,
+      source: { id: 'public-samples', name: 'Public CC0 samples', path, names: sampleImages.map(([name]) => name) },
+    }
+  } catch {
+    dispose()
+    throw new Error('Cannot prepare the bundled CC0 sample shoot from this checkout.')
+  }
 }
 
 function connectWorker(executable) {
@@ -130,10 +193,19 @@ const errors = {
 }
 
 export async function startViewer(configFile, executable) {
-  const { port, remote, origin, passcode, sources } = verifyConfig(privateConfig(configFile))
+  const { port, remote, origin, passcode, sample, sources: configured } = verifyConfig(privateConfig(configFile))
   const secret = Buffer.from(passcode, 'hex')
+  const bundle = sample ? bundledSamples() : undefined
+  const sources = bundle ? [bundle.source] : configured
   const worker = connectWorker(resolve(executable))
-  if (!(await worker.ask({ op: 'start', shoots: sources })).ok) throw new Error('Native companion could not start.')
+  const close = () => {
+    worker.stop()
+    bundle?.dispose()
+  }
+  if (!(await worker.ask({ op: 'start', shoots: sources })).ok) {
+    close()
+    throw new Error('Native companion could not start.')
+  }
   let misses = 0, windowEnd = 0
 
   const server = createServer({ maxHeaderSize: 8192, requestTimeout: 8000, headersTimeout: 5000 }, async (req, res) => {
@@ -211,10 +283,10 @@ export async function startViewer(configFile, executable) {
     }
   })
   server.maxConnections = 80
-  server.on('close', worker.stop)
+  server.on('close', close)
   try {
     await new Promise((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve))
-  } catch (error) { worker.stop(); throw error }
+  } catch (error) { close(); throw error }
   return server
 }
 
