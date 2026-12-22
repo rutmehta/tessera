@@ -9,6 +9,7 @@ Screenshots are not checked in yet. Add real grid/Develop and layered-editor scr
 ## What works
 
 - **Catalog:** folder indexing (SQLite/FTS5), sidecar-first recipes and XMP, albums, smart albums, search, previews, and a read-only Lightroom catalog import path that writes Tessera-side data.
+- **Remote viewing:** an opt-in, [read-only browser viewer](apps/remote-viewer/README.md) for explicitly chosen shoots on a Mac mini. It listens locally by default and serves previews, not originals.
 - **Culling:** decisions, grades, marks, burst groups, compare, defect review, face strips and assisted suggestions requiring confirmation.
 - **Develop:** raw pipeline with CPU reference and GPU rendering, Basic/tone/colour/detail/effects, lens and geometry controls, history, presets, colour-managed display and soft proofing. See [current status](docs/STATUS.md) for limitations.
 - **Masks:** procedural, brush and range masks, AI subject selection and local adjustments; some local/AI-mask export paths and fast GPU paths still have gaps.

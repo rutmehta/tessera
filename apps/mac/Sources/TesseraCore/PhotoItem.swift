@@ -1,15 +1,5 @@
 import Foundation
 
-/// What kind of file backs an item. `synthetic` items have no file (generated stub data).
-public enum PhotoKind: String, Sendable {
-    case raw = "RAW"
-    case jpeg = "JPEG"
-    case png = "PNG"
-    case heif = "HEIF"
-    case tiff = "TIFF"
-    case synthetic = "STUB"
-}
-
 /// One image in the library. Immutable value; per-image user state lives in `CullStore`.
 public struct PhotoItem: Sendable, Hashable, Identifiable {
     /// Dense index into `StubLibrary.items` (items are sorted by capture time).
